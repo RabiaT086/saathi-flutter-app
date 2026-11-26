@@ -20,7 +20,7 @@ class _SignupScreenState extends State<SignupScreen> {
   final emailController = TextEditingController();
   final passwordController = TextEditingController();
   final confirmPasswordController = TextEditingController();
-  final universityIdController = TextEditingController();
+  final seatNoController = TextEditingController();
   final emergencyNameController = TextEditingController();
   final emergencyNumberController = TextEditingController();
 
@@ -37,7 +37,7 @@ class _SignupScreenState extends State<SignupScreen> {
     emailController.dispose();
     passwordController.dispose();
     confirmPasswordController.dispose();
-    universityIdController.dispose();
+    seatNoController.dispose();
     emergencyNameController.dispose();
     emergencyNumberController.dispose();
     super.dispose();
@@ -48,7 +48,7 @@ class _SignupScreenState extends State<SignupScreen> {
     final email = emailController.text.trim();
     final password = passwordController.text.trim();
     final confirmPassword = confirmPasswordController.text.trim();
-    final universityId = universityIdController.text.trim();
+    final seatNo = seatNoController.text.trim();
     final emergencyNumber = emergencyNumberController.text.trim();
 
     // Validation checks
@@ -80,10 +80,9 @@ class _SignupScreenState extends State<SignupScreen> {
       return;
     }
 
-    if (universityId.isEmpty) {
+    if (seatNo.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter your student / university ID.')),
-      );
+        const SnackBar(content: Text('Please enter your student enrollment number.')),      );
       return;
     }
 
@@ -110,7 +109,7 @@ class _SignupScreenState extends State<SignupScreen> {
           uid: user.uid,
           fullName: name,
           email: email,
-          universityId: universityId,
+          seatNo: seatNo,
           emergencyName: emergencyNameController.text.trim(),
           emergencyPhone: emergencyNumber,
         );
@@ -120,7 +119,7 @@ class _SignupScreenState extends State<SignupScreen> {
           email: email,
           password: password,
           fullName: name,
-          universityId: universityId,
+          seatNo: seatNo,
           emergencyName: emergencyNameController.text.trim(),
           emergencyPhone: emergencyNumber,
         ).ignore();
@@ -241,9 +240,9 @@ class _SignupScreenState extends State<SignupScreen> {
                   ),
                   const SizedBox(height: 18),
 
-                  _label(AppText.of(context, 'student_university_id')),
+                  _label(AppText.of(context, 'seat_no')),
                   TextField(
-                    controller: universityIdController,
+                    controller: seatNoController,
                     decoration: const InputDecoration(hintText: 'e.g. FUU-CS-2022-114', border: OutlineInputBorder()),
                   ),
                   const SizedBox(height: 18),

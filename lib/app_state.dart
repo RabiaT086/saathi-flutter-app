@@ -126,7 +126,7 @@ class AppText {
     'onboarding_desc_3': {'en': 'Follow your case from Submitted to Resolved with a clear timeline and updates from the committee.', 'ur': 'کمیٹی کی ٹائم لائن اور اپ ڈیٹس کے ساتھ اپنے کیس کو جمع کروانے سے حل ہونے تک ٹریک کریں۔'},
 
     // Signup Extra Fields
-    'student_university_id': {'en': 'Student / University ID', 'ur': 'طالب علم / یونیورسٹی شناختی کارڈ'},
+    'seat_no': {'en': 'Student Enrollment No', 'ur': 'طالب علم کا اندراج نمبر'},
     'emergency_contact_name': {'en': 'Emergency contact name', 'ur': 'ہنگامی رابطے کا نام'},
     'emergency_contact_number': {'en': 'Emergency contact number', 'ur': 'ہنگامی رابطہ نمبر'},
     'relation_hint': {'en': 'Sister, parent or guardian', 'ur': 'بہن، والدین یا سرپرست'},

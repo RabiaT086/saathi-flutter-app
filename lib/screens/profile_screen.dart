@@ -59,8 +59,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         if (profile['fullName'] != null && profile['fullName'].toString().isNotEmpty) {
           nameController.text = profile['fullName'].toString();
         }
-        if (profile['universityId'] != null && profile['universityId'].toString().isNotEmpty) {
-          departmentController.text = 'ID: ${profile['universityId']}';
+        if (profile['seatNo'] != null && profile['seatNo'].toString().isNotEmpty) {
+          departmentController.text = 'ID: ${profile['seatNo']}';
         }
       });
     }
@@ -223,7 +223,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 uid: user.uid,
                                 fullName: nameController.text.trim(),
                                 email: emailController.text.trim(),
-                                universityId: departmentController.text.replaceFirst('ID: ', '').trim(),
+                                seatNo: departmentController.text.replaceFirst('ID: ', '').trim(),
                               );
                             }
                           }

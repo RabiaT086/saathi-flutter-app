@@ -23,7 +23,7 @@ class SupabaseService {
     required String email,
     required String password,
     required String fullName,
-    required String universityId,
+    required String seatNo,
     String? emergencyName,
     String? emergencyPhone,
   }) async {
@@ -36,7 +36,7 @@ class SupabaseService {
         password: password,
         data: {
           'full_name': fullName,
-          'university_id': universityId,
+          'university_id': seatNo,
           'emergency_name': emergencyName ?? '',
           'emergency_phone': emergencyPhone ?? '',
           'role': 'student',
