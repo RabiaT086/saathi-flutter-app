@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../app_state.dart';
 import '../services/auth_service.dart';
+import '../services/firestore_service.dart';
+import '../data_store.dart';
 import 'forgot_password_screen.dart';
 import 'signup_screen.dart';
 import 'main_shell.dart';
@@ -51,16 +53,35 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _isLoading = true);
 
     try {
-      await AuthService().signInWithEmailAndPassword(
+      final credential = await AuthService().signInWithEmailAndPassword(
         email: email,
         password: password,
       );
+      final user = credential.user;
+      if (user != null) {
+        await user.getIdToken(true);
+        // Ensure a basic users/{uid} document exists if the account was created earlier
+        try {
+          final existing = await FirestoreService().getUserProfile(user.uid);
+          if (existing == null) {
+            await FirestoreService().updateUserProfile(
+              uid: user.uid,
+              fullName: user.displayName ?? '',
+              email: user.email ?? email,
+            );
+          }
+        } catch (e) {
+          debugPrint('LoginScreen: profile sync note: $e');
+        }
+        await DataStore.reloadForCurrentUser();
+      }
+      await AppState.markOnboardingSeen();
 
       if (!mounted) return;
 
-      Navigator.pushReplacement(
-        context,
+      Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
         MaterialPageRoute(builder: (context) => const MainShell()),
+        (route) => false,
       );
     } catch (e) {
       if (mounted) {
@@ -98,8 +119,9 @@ class _LoginScreenState extends State<LoginScreen> {
     return AnimatedBuilder(
       animation: AppState.listenable,
       builder: (context, _) {
+        final c = AppColors.of(context);
         return Scaffold(
-          backgroundColor: AppColors.background,
+          backgroundColor: c.background,
           body: SafeArea(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(24),
@@ -110,8 +132,8 @@ class _LoginScreenState extends State<LoginScreen> {
                   Container(
                     width: 64,
                     height: 64,
-                    decoration: const BoxDecoration(
-                      color: AppColors.primary,
+                    decoration: BoxDecoration(
+                      color: c.primary,
                       shape: BoxShape.circle,
                     ),
                     child: const Icon(Icons.verified_user_outlined, color: Colors.white, size: 30),
@@ -119,23 +141,23 @@ class _LoginScreenState extends State<LoginScreen> {
                   const SizedBox(height: 20),
                   Text(
                     AppText.of(context, 'welcome_back'),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 28,
                       fontWeight: FontWeight.bold,
-                      color: AppColors.primaryDark,
+                      color: c.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 8),
                   Text(
                     AppText.of(context, 'sign_in_subtitle'),
                     textAlign: TextAlign.center,
-                    style: const TextStyle(fontSize: 15, color: AppColors.textSecondary),
+                    style: TextStyle(fontSize: 15, color: c.textSecondary),
                   ),
                   const SizedBox(height: 30),
 
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: Text(AppText.of(context, 'university_email'), style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.primaryDark)),
+                    child: Text(AppText.of(context, 'university_email'), style: TextStyle(fontWeight: FontWeight.w600, color: c.textPrimary)),
                   ),
                   const SizedBox(height: 8),
                   TextField(
@@ -150,7 +172,7 @@ class _LoginScreenState extends State<LoginScreen> {
 
                   Align(
                     alignment: Alignment.centerLeft,
-                    child: Text(AppText.of(context, 'password'), style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.primaryDark)),
+                    child: Text(AppText.of(context, 'password'), style: TextStyle(fontWeight: FontWeight.w600, color: c.textPrimary)),
                   ),
                   const SizedBox(height: 8),
                   TextField(
@@ -182,7 +204,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       },
                       child: Text(
                         AppText.of(context, 'forgot_password'),
-                        style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600),
+                        style: TextStyle(color: c.primary, fontWeight: FontWeight.w600),
                       ),
                     ),
                   ),
@@ -194,7 +216,7 @@ class _LoginScreenState extends State<LoginScreen> {
                     child: ElevatedButton(
                       onPressed: _isLoading ? null : login,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
+                        backgroundColor: c.primary,
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                       ),
@@ -219,12 +241,12 @@ class _LoginScreenState extends State<LoginScreen> {
                     },
                     child: RichText(
                       text: TextSpan(
-                        style: const TextStyle(color: AppColors.textSecondary, fontSize: 14),
+                        style: TextStyle(color: c.textSecondary, fontSize: 14),
                         children: [
                           TextSpan(text: AppText.of(context, 'no_account')),
                           TextSpan(
                             text: AppText.of(context, 'create_account'),
-                            style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600),
+                            style: TextStyle(color: c.primary, fontWeight: FontWeight.w600),
                           ),
                         ],
                       ),
@@ -232,14 +254,14 @@ class _LoginScreenState extends State<LoginScreen> {
                   ),
 
                   const SizedBox(height: 20),
-                  const Divider(color: AppColors.cardBorder),
+                  Divider(color: c.border),
                   const SizedBox(height: 10),
-                  Text(AppText.of(context, 'authorised_authority'), style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                  Text(AppText.of(context, 'authorised_authority'), style: TextStyle(fontSize: 12, color: c.textMuted)),
                   TextButton(
                     onPressed: loginAsAdmin,
                     child: Text(
                       AppText.of(context, 'admin_login'),
-                      style: const TextStyle(color: AppColors.primaryDark, fontWeight: FontWeight.w600),
+                      style: TextStyle(color: c.textPrimary, fontWeight: FontWeight.w600),
                     ),
                   ),
                 ],

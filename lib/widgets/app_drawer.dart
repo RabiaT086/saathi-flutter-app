@@ -3,7 +3,7 @@ import '../theme/app_colors.dart';
 import '../app_state.dart';
 import '../services/auth_service.dart';
 import '../screens/info_page_screen.dart';
-import '../screens/welcome_screen.dart';
+import '../screens/login_screen.dart';
 
 /// Real sliding sidebar (Flutter's Drawer already closes on outside tap
 /// and supports swipe-to-close). Holds Language, Theme, Notification
@@ -19,43 +19,51 @@ class _AppDrawerState extends State<AppDrawer> {
   bool pushNotifications = true;
   bool caseUpdateEmails = false;
 
-  Widget _sectionTitle(String text) => Padding(
-        padding: const EdgeInsets.only(top: 20, bottom: 8),
-        child: Text(text, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textMuted, letterSpacing: 1)),
-      );
+  Widget _sectionTitle(BuildContext context, String text) {
+    final c = AppColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: 20, bottom: 8),
+      child: Text(text, style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c.textMuted, letterSpacing: 1)),
+    );
+  }
 
-  Widget _permissionRow(IconData icon, String title, String subtitle) {
+  Widget _permissionRow(BuildContext context, IconData icon, String title, String subtitle) {
+    final c = AppColors.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
         children: [
-          Icon(icon, color: AppColors.primary),
+          Icon(icon, color: c.primary),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.primaryDark)),
-                Text(subtitle, style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
+                Text(title, style: TextStyle(fontWeight: FontWeight.w600, color: c.textPrimary)),
+                Text(subtitle, style: TextStyle(fontSize: 12, color: c.textMuted)),
               ],
             ),
           ),
-          const CircleAvatar(radius: 5, backgroundColor: Colors.green),
+          CircleAvatar(radius: 5, backgroundColor: c.success),
         ],
       ),
     );
   }
 
-  Widget _linkRow(IconData icon, String title, String content) {
-    return ListTile(
-      contentPadding: EdgeInsets.zero,
-      leading: Icon(icon, color: AppColors.primary),
-      title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.primaryDark)),
-      trailing: const Icon(Icons.chevron_right, color: AppColors.textMuted),
-      onTap: () {
-        Navigator.pop(context);
-        Navigator.push(context, MaterialPageRoute(builder: (context) => InfoPageScreen(title: title, content: content)));
-      },
+  Widget _linkRow(BuildContext context, IconData icon, String title, String content) {
+    final c = AppColors.of(context);
+    return Material(
+      color: Colors.transparent,
+      child: ListTile(
+        contentPadding: EdgeInsets.zero,
+        leading: Icon(icon, color: c.primary),
+        title: Text(title, style: TextStyle(fontWeight: FontWeight.w600, color: c.textPrimary)),
+        trailing: Icon(Icons.chevron_right, color: c.textMuted),
+        onTap: () {
+          Navigator.pop(context);
+          Navigator.push(context, MaterialPageRoute(builder: (context) => InfoPageScreen(title: title, content: content)));
+        },
+      ),
     );
   }
 
@@ -68,11 +76,12 @@ class _AppDrawerState extends State<AppDrawer> {
   }
 
   Widget _buildDrawer(BuildContext context) {
+    final c = AppColors.of(context);
     final isUrdu = AppState.isUrdu.value;
     final isDark = AppState.themeMode.value == ThemeMode.dark;
 
     return Drawer(
-      backgroundColor: AppColors.background,
+      backgroundColor: c.background,
       child: SafeArea(
         child: ListView(
           padding: EdgeInsets.zero,
@@ -80,8 +89,8 @@ class _AppDrawerState extends State<AppDrawer> {
             Container(
               width: double.infinity,
               padding: const EdgeInsets.all(20),
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(colors: [AppColors.primaryDark, AppColors.primary], begin: Alignment.topLeft, end: Alignment.bottomRight),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: [c.headerGradientStart, c.headerGradientEnd], begin: Alignment.topLeft, end: Alignment.bottomRight),
               ),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -106,10 +115,10 @@ class _AppDrawerState extends State<AppDrawer> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _sectionTitle(AppText.of(context, 'language')),
+                  _sectionTitle(context, AppText.of(context, 'language')),
                   Container(
                     padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(color: AppColors.chipBackground, borderRadius: BorderRadius.circular(12)),
+                    decoration: BoxDecoration(color: c.softTealSurface, borderRadius: BorderRadius.circular(12)),
                     child: Row(
                       children: [
                         Expanded(
@@ -120,8 +129,8 @@ class _AppDrawerState extends State<AppDrawer> {
                             },
                             child: Container(
                               padding: const EdgeInsets.symmetric(vertical: 12),
-                              decoration: BoxDecoration(color: !isUrdu ? AppColors.primary : Colors.transparent, borderRadius: BorderRadius.circular(10)),
-                              child: Text('English', textAlign: TextAlign.center, style: TextStyle(color: !isUrdu ? Colors.white : AppColors.primaryDark, fontWeight: FontWeight.w600)),
+                              decoration: BoxDecoration(color: !isUrdu ? c.primary : Colors.transparent, borderRadius: BorderRadius.circular(10)),
+                              child: Text('English', textAlign: TextAlign.center, style: TextStyle(color: !isUrdu ? Colors.white : c.textPrimary, fontWeight: FontWeight.w600)),
                             ),
                           ),
                         ),
@@ -133,8 +142,8 @@ class _AppDrawerState extends State<AppDrawer> {
                             },
                             child: Container(
                               padding: const EdgeInsets.symmetric(vertical: 12),
-                              decoration: BoxDecoration(color: isUrdu ? AppColors.primary : Colors.transparent, borderRadius: BorderRadius.circular(10)),
-                              child: Text('اردو (Urdu)', textAlign: TextAlign.center, style: TextStyle(color: isUrdu ? Colors.white : AppColors.primaryDark, fontWeight: FontWeight.w600)),
+                              decoration: BoxDecoration(color: isUrdu ? c.primary : Colors.transparent, borderRadius: BorderRadius.circular(10)),
+                              child: Text('اردو (Urdu)', textAlign: TextAlign.center, style: TextStyle(color: isUrdu ? Colors.white : c.textPrimary, fontWeight: FontWeight.w600)),
                             ),
                           ),
                         ),
@@ -142,27 +151,27 @@ class _AppDrawerState extends State<AppDrawer> {
                     ),
                   ),
 
-                  _sectionTitle(AppText.of(context, 'theme')),
+                  _sectionTitle(context, AppText.of(context, 'theme')),
                   Container(
                     padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(color: AppColors.chipBackground, borderRadius: BorderRadius.circular(12)),
+                    decoration: BoxDecoration(color: c.softTealSurface, borderRadius: BorderRadius.circular(12)),
                     child: Row(
                       children: [
                         Expanded(
                           child: GestureDetector(
                             behavior: HitTestBehavior.opaque,
                             onTap: () {
-                              AppState.themeMode.value = ThemeMode.light;
+                              AppState.setThemeMode(ThemeMode.light);
                             },
                             child: Container(
                               padding: const EdgeInsets.symmetric(vertical: 12),
-                              decoration: BoxDecoration(color: !isDark ? AppColors.primary : Colors.transparent, borderRadius: BorderRadius.circular(10)),
+                              decoration: BoxDecoration(color: !isDark ? c.primary : Colors.transparent, borderRadius: BorderRadius.circular(10)),
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Icon(Icons.light_mode_outlined, size: 16, color: !isDark ? Colors.white : AppColors.primaryDark),
+                                  Icon(Icons.light_mode_outlined, size: 16, color: !isDark ? Colors.white : c.textPrimary),
                                   const SizedBox(width: 6),
-                                  Text(AppText.of(context, 'light_mode'), style: TextStyle(color: !isDark ? Colors.white : AppColors.primaryDark, fontWeight: FontWeight.w600)),
+                                  Text(AppText.of(context, 'light_mode'), style: TextStyle(color: !isDark ? Colors.white : c.textPrimary, fontWeight: FontWeight.w600)),
                                 ],
                               ),
                             ),
@@ -172,17 +181,17 @@ class _AppDrawerState extends State<AppDrawer> {
                           child: GestureDetector(
                             behavior: HitTestBehavior.opaque,
                             onTap: () {
-                              AppState.themeMode.value = ThemeMode.dark;
+                              AppState.setThemeMode(ThemeMode.dark);
                             },
                             child: Container(
                               padding: const EdgeInsets.symmetric(vertical: 12),
-                              decoration: BoxDecoration(color: isDark ? AppColors.primary : Colors.transparent, borderRadius: BorderRadius.circular(10)),
+                              decoration: BoxDecoration(color: isDark ? c.primary : Colors.transparent, borderRadius: BorderRadius.circular(10)),
                               child: Row(
                                 mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
-                                  Icon(Icons.dark_mode_outlined, size: 16, color: isDark ? Colors.white : AppColors.primaryDark),
+                                  Icon(Icons.dark_mode_outlined, size: 16, color: isDark ? Colors.white : c.textPrimary),
                                   const SizedBox(width: 6),
-                                  Text(AppText.of(context, 'dark_mode'), style: TextStyle(color: isDark ? Colors.white : AppColors.primaryDark, fontWeight: FontWeight.w600)),
+                                  Text(AppText.of(context, 'dark_mode'), style: TextStyle(color: isDark ? Colors.white : c.textPrimary, fontWeight: FontWeight.w600)),
                                 ],
                               ),
                             ),
@@ -192,59 +201,62 @@ class _AppDrawerState extends State<AppDrawer> {
                     ),
                   ),
 
-                  _sectionTitle(AppText.of(context, 'notification_settings')),
+                  _sectionTitle(context, AppText.of(context, 'notification_settings')),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14),
-                    decoration: BoxDecoration(color: AppColors.cardBackground, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.cardBorder)),
+                    decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: c.border)),
+                    child: Material(
+                      color: Colors.transparent,
+                      child: Column(
+                        children: [
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            value: pushNotifications,
+                            activeThumbColor: c.primary,
+                            onChanged: (v) => setState(() => pushNotifications = v),
+                            title: Text(AppText.of(context, 'push_notifications'), style: TextStyle(fontWeight: FontWeight.w600, color: c.textPrimary)),
+                            subtitle: Text(AppText.of(context, 'push_notifications_desc'), style: TextStyle(fontSize: 12, color: c.textMuted)),
+                          ),
+                          Divider(height: 1, color: c.border),
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            value: caseUpdateEmails,
+                            activeThumbColor: c.primary,
+                            onChanged: (v) => setState(() => caseUpdateEmails = v),
+                            title: Text(AppText.of(context, 'case_update_emails'), style: TextStyle(fontWeight: FontWeight.w600, color: c.textPrimary)),
+                            subtitle: Text(AppText.of(context, 'case_update_emails_desc'), style: TextStyle(fontSize: 12, color: c.textMuted)),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+
+                  _sectionTitle(context, AppText.of(context, 'permissions')),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: c.border)),
                     child: Column(
                       children: [
-                        SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
-                          value: pushNotifications,
-                          activeColor: AppColors.primary,
-                          onChanged: (v) => setState(() => pushNotifications = v),
-                          title: Text(AppText.of(context, 'push_notifications'), style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.primaryDark)),
-                          subtitle: Text(AppText.of(context, 'push_notifications_desc'), style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
-                        ),
-                        const Divider(height: 1, color: AppColors.cardBorder),
-                        SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
-                          value: caseUpdateEmails,
-                          activeColor: AppColors.primary,
-                          onChanged: (v) => setState(() => caseUpdateEmails = v),
-                          title: Text(AppText.of(context, 'case_update_emails'), style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.primaryDark)),
-                          subtitle: Text(AppText.of(context, 'case_update_emails_desc'), style: const TextStyle(fontSize: 12, color: AppColors.textMuted)),
-                        ),
+                        _permissionRow(context, Icons.camera_alt_outlined, AppText.of(context, 'camera'), AppText.of(context, 'allowed')),
+                        Divider(height: 1, color: c.border),
+                        _permissionRow(context, Icons.mic_none_outlined, AppText.of(context, 'microphone'), AppText.of(context, 'allowed')),
+                        Divider(height: 1, color: c.border),
+                        _permissionRow(context, Icons.location_on_outlined, AppText.of(context, 'location_permission'), AppText.of(context, 'while_using_app')),
                       ],
                     ),
                   ),
 
-                  _sectionTitle(AppText.of(context, 'permissions')),
+                  _sectionTitle(context, AppText.of(context, 'more')),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14),
-                    decoration: BoxDecoration(color: AppColors.cardBackground, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.cardBorder)),
+                    decoration: BoxDecoration(color: c.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: c.border)),
                     child: Column(
                       children: [
-                        _permissionRow(Icons.camera_alt_outlined, AppText.of(context, 'camera'), AppText.of(context, 'allowed')),
-                        const Divider(height: 1, color: AppColors.cardBorder),
-                        _permissionRow(Icons.mic_none_outlined, AppText.of(context, 'microphone'), AppText.of(context, 'allowed')),
-                        const Divider(height: 1, color: AppColors.cardBorder),
-                        _permissionRow(Icons.location_on_outlined, AppText.of(context, 'location_permission'), AppText.of(context, 'while_using_app')),
-                      ],
-                    ),
-                  ),
-
-                  _sectionTitle(AppText.of(context, 'more')),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
-                    decoration: BoxDecoration(color: AppColors.cardBackground, borderRadius: BorderRadius.circular(14), border: Border.all(color: AppColors.cardBorder)),
-                    child: Column(
-                      children: [
-                        _linkRow(Icons.shield_outlined, AppText.of(context, 'privacy_policy'), privacyPolicyContent),
-                        const Divider(height: 1, color: AppColors.cardBorder),
-                        _linkRow(Icons.help_outline, AppText.of(context, 'help_faqs'), helpFaqsContent),
-                        const Divider(height: 1, color: AppColors.cardBorder),
-                        _linkRow(Icons.info_outline, AppText.of(context, 'about_us'), aboutUsContent),
+                        _linkRow(context, Icons.shield_outlined, AppText.of(context, 'privacy_policy'), privacyPolicyContent),
+                        Divider(height: 1, color: c.border),
+                        _linkRow(context, Icons.help_outline, AppText.of(context, 'help_faqs'), helpFaqsContent),
+                        Divider(height: 1, color: c.border),
+                        _linkRow(context, Icons.info_outline, AppText.of(context, 'about_us'), aboutUsContent),
                       ],
                     ),
                   ),
@@ -254,28 +266,27 @@ class _AppDrawerState extends State<AppDrawer> {
                     height: 48,
                     child: OutlinedButton.icon(
                       onPressed: () async {
+                        await AppState.markOnboardingSeen();
                         await AuthService().signOut();
                         if (!context.mounted) return;
-                        Navigator.pop(context);
-                        Navigator.pushAndRemoveUntil(
-                          context,
-                          MaterialPageRoute(builder: (context) => const WelcomeScreen()),
+                        Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
+                          MaterialPageRoute(builder: (context) => const LoginScreen()),
                           (route) => false,
                         );
                       },
-                      icon: const Icon(Icons.logout_rounded, color: AppColors.danger),
+                      icon: Icon(Icons.logout_rounded, color: c.danger),
                       label: Text(
                         AppText.of(context, 'logout'),
-                        style: const TextStyle(color: AppColors.danger, fontWeight: FontWeight.bold),
+                        style: TextStyle(color: c.danger, fontWeight: FontWeight.bold),
                       ),
                       style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: AppColors.danger),
+                        side: BorderSide(color: c.danger),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                       ),
                     ),
                   ),
                   const SizedBox(height: 16),
-                  const Center(child: Text('Version 1.0.0 · Prototype', style: TextStyle(fontSize: 11, color: AppColors.textMuted))),
+                  Center(child: Text('Version 1.0.0 · Prototype', style: TextStyle(fontSize: 11, color: c.textMuted))),
                 ],
               ),
             ),

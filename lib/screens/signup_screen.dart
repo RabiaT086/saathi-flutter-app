@@ -21,8 +21,15 @@ class _SignupScreenState extends State<SignupScreen> {
   final passwordController = TextEditingController();
   final confirmPasswordController = TextEditingController();
   final seatNoController = TextEditingController();
+  final departmentController = TextEditingController();
   final emergencyNameController = TextEditingController();
   final emergencyNumberController = TextEditingController();
+
+  String? selectedShift;
+  String? selectedSemester;
+
+  final List<String> shifts = const ['Morning', 'Evening'];
+  final List<String> semesters = const ['1', '2', '3', '4', '5', '6', '7', '8'];
 
   bool obscurePassword = true;
   bool obscureConfirmPassword = true;
@@ -38,6 +45,7 @@ class _SignupScreenState extends State<SignupScreen> {
     passwordController.dispose();
     confirmPasswordController.dispose();
     seatNoController.dispose();
+    departmentController.dispose();
     emergencyNameController.dispose();
     emergencyNumberController.dispose();
     super.dispose();
@@ -49,6 +57,7 @@ class _SignupScreenState extends State<SignupScreen> {
     final password = passwordController.text.trim();
     final confirmPassword = confirmPasswordController.text.trim();
     final seatNo = seatNoController.text.trim();
+    final department = departmentController.text.trim();
     final emergencyNumber = emergencyNumberController.text.trim();
 
     // Validation checks
@@ -82,7 +91,29 @@ class _SignupScreenState extends State<SignupScreen> {
 
     if (seatNo.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter your student enrollment number.')),      );
+        const SnackBar(content: Text('Please enter your student enrollment number.')),
+      );
+      return;
+    }
+
+    if (department.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter your department.')),
+      );
+      return;
+    }
+
+    if (selectedShift == null || selectedShift!.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please select your shift.')),
+      );
+      return;
+    }
+
+    if (selectedSemester == null || selectedSemester!.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please select your semester.')),
+      );
       return;
     }
 
@@ -104,15 +135,45 @@ class _SignupScreenState extends State<SignupScreen> {
 
       final user = credential.user;
       if (user != null) {
-        // Save user profile in Cloud Firestore
-        await FirestoreService().saveUserProfile(
-          uid: user.uid,
-          fullName: name,
-          email: email,
-          seatNo: seatNo,
-          emergencyName: emergencyNameController.text.trim(),
-          emergencyPhone: emergencyNumber,
-        );
+        // Ensure auth ID token is fresh before writing to Firestore
+        await user.getIdToken(true);
+        final emergencyName = emergencyNameController.text.trim();
+        try {
+          // Save user profile in Cloud Firestore
+          await FirestoreService().saveUserProfile(
+            uid: user.uid,
+            fullName: name,
+            email: email,
+            seatNo: seatNo,
+            department: department,
+            shift: selectedShift,
+            semester: selectedSemester,
+            emergencyName: emergencyName,
+            emergencyPhone: emergencyNumber,
+          );
+        } catch (firestoreError) {
+          // Roll back orphaned Auth user so retrying signup doesn't hit email-already-in-use
+          try {
+            await user.delete();
+          } catch (_) {
+            await AuthService().signOut();
+          }
+          rethrow;
+        }
+
+        // Save initial emergency contact under users/{uid}/emergency_contacts
+        if (emergencyName.isNotEmpty || emergencyNumber.isNotEmpty) {
+          try {
+            await FirestoreService().addEmergencyContact(
+              uid: user.uid,
+              name: emergencyName.isNotEmpty ? emergencyName : 'Emergency Contact',
+              relation: 'Emergency Contact',
+              phone: emergencyNumber,
+            );
+          } catch (contactError) {
+            debugPrint('SignupScreen: initial emergency contact save failed: $contactError');
+          }
+        }
 
         // Background sync to Supabase (if configured)
         SupabaseService.signUpStudent(
@@ -120,10 +181,14 @@ class _SignupScreenState extends State<SignupScreen> {
           password: password,
           fullName: name,
           seatNo: seatNo,
-          emergencyName: emergencyNameController.text.trim(),
+          emergencyName: emergencyName,
           emergencyPhone: emergencyNumber,
         ).ignore();
       }
+
+      await AppState.markOnboardingSeen();
+      // Sign out newly created user so they log in cleanly from LoginScreen
+      await AuthService().signOut();
 
       if (!mounted) return;
 
@@ -135,9 +200,9 @@ class _SignupScreenState extends State<SignupScreen> {
       );
       Future.delayed(const Duration(milliseconds: 700), () {
         if (!mounted) return;
-        Navigator.pushReplacement(
-          context,
+        Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
           MaterialPageRoute(builder: (context) => const LoginScreen()),
+          (route) => false,
         );
       });
     } catch (e) {
@@ -157,22 +222,26 @@ class _SignupScreenState extends State<SignupScreen> {
     }
   }
 
-  Widget _label(String text) => Padding(
-        padding: const EdgeInsets.only(bottom: 8),
-        child: Text(text, style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.primaryDark)),
-      );
+  Widget _label(BuildContext context, String text) {
+    final c = AppColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Text(text, style: TextStyle(fontWeight: FontWeight.w600, color: c.textPrimary)),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
     return AnimatedBuilder(
       animation: AppState.listenable,
       builder: (context, _) {
+        final c = AppColors.of(context);
         return Scaffold(
-          backgroundColor: AppColors.background,
+          backgroundColor: c.background,
           appBar: AppBar(
-            backgroundColor: AppColors.background,
+            backgroundColor: c.background,
             elevation: 0,
-            title: Text(AppText.of(context, 'join_saathi'), style: const TextStyle(color: AppColors.primaryDark, fontWeight: FontWeight.bold)),
+            title: Text(AppText.of(context, 'join_saathi'), style: TextStyle(color: c.textPrimary, fontWeight: FontWeight.bold)),
           ),
           body: SingleChildScrollView(
             padding: const EdgeInsets.all(24),
@@ -183,18 +252,18 @@ class _SignupScreenState extends State<SignupScreen> {
                 children: [
                   Text(
                     AppText.of(context, 'signup_subtitle'),
-                    style: const TextStyle(fontSize: 14, color: AppColors.textSecondary),
+                    style: TextStyle(fontSize: 14, color: c.textSecondary),
                   ),
                   const SizedBox(height: 25),
 
-                  _label(AppText.of(context, 'full_name')),
+                  _label(context, AppText.of(context, 'full_name')),
                   TextField(
                     controller: nameController,
                     decoration: const InputDecoration(border: OutlineInputBorder(), hintText: 'Areesha Naz'),
                   ),
                   const SizedBox(height: 18),
 
-                  _label(AppText.of(context, 'university_email')),
+                  _label(context, AppText.of(context, 'university_email')),
                   TextField(
                     controller: emailController,
                     keyboardType: TextInputType.emailAddress,
@@ -202,7 +271,7 @@ class _SignupScreenState extends State<SignupScreen> {
                   ),
                   const SizedBox(height: 18),
 
-                  _label(AppText.of(context, 'password')),
+                  _label(context, AppText.of(context, 'password')),
                   TextField(
                     controller: passwordController,
                     obscureText: obscurePassword,
@@ -221,7 +290,7 @@ class _SignupScreenState extends State<SignupScreen> {
                   ),
                   const SizedBox(height: 18),
 
-                  _label(AppText.of(context, 'confirm_password')),
+                  _label(context, AppText.of(context, 'confirm_password')),
                   TextField(
                     controller: confirmPasswordController,
                     obscureText: obscureConfirmPassword,
@@ -240,21 +309,61 @@ class _SignupScreenState extends State<SignupScreen> {
                   ),
                   const SizedBox(height: 18),
 
-                  _label(AppText.of(context, 'seat_no')),
+                  _label(context, AppText.of(context, 'seat_no')),
                   TextField(
                     controller: seatNoController,
                     decoration: const InputDecoration(hintText: 'e.g. FUU-CS-2022-114', border: OutlineInputBorder()),
                   ),
                   const SizedBox(height: 18),
 
-                  _label(AppText.of(context, 'emergency_contact_name')),
+                  _label(context, AppText.of(context, 'department')),
+                  TextField(
+                    controller: departmentController,
+                    decoration: InputDecoration(
+                      hintText: AppText.of(context, 'department_hint'),
+                      border: const OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+
+                  _label(context, AppText.of(context, 'shift')),
+                  DropdownButtonFormField<String>(
+                    initialValue: selectedShift,
+                    dropdownColor: c.surface,
+                    decoration: InputDecoration(
+                      hintText: AppText.of(context, 'select_shift'),
+                      border: const OutlineInputBorder(),
+                    ),
+                    items: shifts
+                        .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                        .toList(),
+                    onChanged: (value) => setState(() => selectedShift = value),
+                  ),
+                  const SizedBox(height: 18),
+
+                  _label(context, AppText.of(context, 'semester')),
+                  DropdownButtonFormField<String>(
+                    initialValue: selectedSemester,
+                    dropdownColor: c.surface,
+                    decoration: InputDecoration(
+                      hintText: AppText.of(context, 'select_semester'),
+                      border: const OutlineInputBorder(),
+                    ),
+                    items: semesters
+                        .map((s) => DropdownMenuItem(value: s, child: Text('Semester $s')))
+                        .toList(),
+                    onChanged: (value) => setState(() => selectedSemester = value),
+                  ),
+                  const SizedBox(height: 18),
+
+                  _label(context, AppText.of(context, 'emergency_contact_name')),
                   TextField(
                     controller: emergencyNameController,
                     decoration: InputDecoration(hintText: AppText.of(context, 'relation_hint'), border: const OutlineInputBorder()),
                   ),
                   const SizedBox(height: 18),
 
-                  _label(AppText.of(context, 'emergency_contact_number')),
+                  _label(context, AppText.of(context, 'emergency_contact_number')),
                   TextField(
                     controller: emergencyNumberController,
                     keyboardType: TextInputType.phone,
@@ -268,7 +377,7 @@ class _SignupScreenState extends State<SignupScreen> {
                     child: ElevatedButton(
                       onPressed: _isLoading ? null : createAccount,
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.primary,
+                        backgroundColor: c.primary,
                         foregroundColor: Colors.white,
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                       ),
@@ -289,12 +398,12 @@ class _SignupScreenState extends State<SignupScreen> {
                       },
                       child: RichText(
                         text: TextSpan(
-                          style: const TextStyle(color: AppColors.textSecondary, fontSize: 14),
+                          style: TextStyle(color: c.textSecondary, fontSize: 14),
                           children: [
                             TextSpan(text: AppText.of(context, 'already_registered')),
                             TextSpan(
                               text: AppText.of(context, 'login'),
-                              style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.w600),
+                              style: TextStyle(color: c.primary, fontWeight: FontWeight.w600),
                             ),
                           ],
                         ),

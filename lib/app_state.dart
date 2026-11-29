@@ -1,16 +1,58 @@
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// App-wide settings that multiple screens need to read/react to:
-/// dark/light theme and English/Urdu language. Kept as simple
-/// ValueNotifiers so any widget can listen without extra packages.
+/// dark/light theme, English/Urdu language, and first-launch onboarding flag.
 class AppState {
+  static const String _keyHasSeenOnboarding = 'has_seen_onboarding';
+  static const String _keyThemeMode = 'theme_mode';
+
   static final ValueNotifier<ThemeMode> themeMode = ValueNotifier(ThemeMode.light);
   static final ValueNotifier<bool> isUrdu = ValueNotifier(false);
+  static bool hasSeenOnboarding = false;
 
   /// Combined notifier for both theme and language:
   /// Any screen or widget listening to AppState.listenable
   /// will automatically rebuild whenever EITHER themeMode OR isUrdu changes.
   static final Listenable listenable = Listenable.merge([themeMode, isUrdu]);
+
+  /// Load persisted preferences at startup before runApp.
+  static Future<void> init() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      hasSeenOnboarding = prefs.getBool(_keyHasSeenOnboarding) ?? false;
+      final savedTheme = prefs.getString(_keyThemeMode);
+      if (savedTheme == 'dark') {
+        themeMode.value = ThemeMode.dark;
+      } else if (savedTheme == 'light') {
+        themeMode.value = ThemeMode.light;
+      }
+    } catch (e) {
+      debugPrint('AppState.init error: $e');
+    }
+  }
+
+  /// Mark onboarding as completed so it only shows on the very first launch.
+  static Future<void> markOnboardingSeen() async {
+    hasSeenOnboarding = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_keyHasSeenOnboarding, true);
+    } catch (e) {
+      debugPrint('AppState.markOnboardingSeen error: $e');
+    }
+  }
+
+  /// Switch theme mode immediately and persist it via shared_preferences.
+  static Future<void> setThemeMode(ThemeMode mode) async {
+    themeMode.value = mode;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_keyThemeMode, mode == ThemeMode.dark ? 'dark' : 'light');
+    } catch (e) {
+      debugPrint('AppState.setThemeMode error: $e');
+    }
+  }
 }
 
 /// Shared UI strings used across screens. "Saathi" itself is never
@@ -127,6 +169,12 @@ class AppText {
 
     // Signup Extra Fields
     'seat_no': {'en': 'Student Enrollment No', 'ur': 'طالب علم کا اندراج نمبر'},
+    'shift': {'en': 'Shift', 'ur': 'شفٹ'},
+    'select_shift': {'en': 'Select shift', 'ur': 'شفٹ منتخب کریں'},
+    'morning': {'en': 'Morning', 'ur': 'مارننگ'},
+    'evening': {'en': 'Evening', 'ur': 'ایوننگ'},
+    'select_semester': {'en': 'Select semester', 'ur': 'سمسٹر منتخب کریں'},
+    'department_hint': {'en': 'e.g. BS Computer Science', 'ur': 'مثلاً بی ایس کمپیوٹر سائنس'},
     'emergency_contact_name': {'en': 'Emergency contact name', 'ur': 'ہنگامی رابطے کا نام'},
     'emergency_contact_number': {'en': 'Emergency contact number', 'ur': 'ہنگامی رابطہ نمبر'},
     'relation_hint': {'en': 'Sister, parent or guardian', 'ur': 'بہن، والدین یا سرپرست'},

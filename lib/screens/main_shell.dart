@@ -1,4 +1,4 @@
-﻿import 'package:flutter/material.dart';
+import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../app_state.dart';
 import 'home_screen.dart';
@@ -64,14 +64,15 @@ class _MainShellState extends State<MainShell> {
       child: AnimatedBuilder(
         animation: AppState.listenable,
         builder: (context, _) {
+          final c = AppColors.of(context);
           return Scaffold(
             body: IndexedStack(index: currentIndex, children: tabs),
             bottomNavigationBar: BottomNavigationBar(
               currentIndex: currentIndex,
               onTap: goToTab,
-              selectedItemColor: AppColors.primary,
-              unselectedItemColor: AppColors.textMuted,
-              backgroundColor: AppColors.cardBackground,
+              selectedItemColor: c.primary,
+              unselectedItemColor: c.textMuted,
+              backgroundColor: c.surface,
               type: BottomNavigationBarType.fixed,
               items: [
                 BottomNavigationBarItem(icon: const Icon(Icons.home_outlined), label: AppText.of(context, 'home')),

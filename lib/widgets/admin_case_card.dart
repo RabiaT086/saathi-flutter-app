@@ -13,33 +13,33 @@ class AdminCaseCard extends StatelessWidget {
     this.onStatusUpdated,
   });
 
-  Color _statusColor(String status) {
+  Color _statusColor(SaathiColors c, bool isDark, String status) {
     switch (status.toLowerCase()) {
       case 'submitted':
-        return Colors.blue;
+        return isDark ? const Color(0xFF60A5FA) : Colors.blue;
       case 'under review':
-        return Colors.amber.shade800;
+        return isDark ? c.warning : Colors.amber.shade800;
       case 'investigation':
-        return AppColors.primary;
+        return c.primary;
       case 'resolved':
-        return Colors.green.shade700;
+        return isDark ? c.success : Colors.green.shade700;
       case 'closed':
-        return Colors.grey.shade600;
+        return c.textMuted;
       default:
-        return AppColors.primary;
+        return c.primary;
     }
   }
 
-  Color _priorityColor(String priority) {
+  Color _priorityColor(SaathiColors c, bool isDark, String priority) {
     switch (priority.toUpperCase()) {
       case 'HIGH':
-        return AppColors.danger;
+        return c.danger;
       case 'MEDIUM':
-        return Colors.amber.shade800;
+        return isDark ? c.warning : Colors.amber.shade800;
       case 'LOW':
-        return Colors.teal;
+        return c.primary;
       default:
-        return AppColors.textSecondary;
+        return c.textSecondary;
     }
   }
 
@@ -62,11 +62,12 @@ class AdminCaseCard extends StatelessWidget {
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppColors.cardBackground,
+      backgroundColor: AppColors.of(context).surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (ctx) {
+        final c = AppColors.of(ctx);
         return StatefulBuilder(
           builder: (context, setModalState) {
             return Padding(
@@ -92,32 +93,32 @@ class AdminCaseCard extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.bold,
-                                color: AppColors.primaryDark,
+                                color: c.textPrimary,
                               ),
                             ),
                             Text(
                               caseId,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,
-                                color: AppColors.primary,
+                                color: c.primary,
                               ),
                             ),
                           ],
                         ),
                         IconButton(
                           onPressed: () => Navigator.pop(ctx),
-                          icon: const Icon(Icons.close),
+                          icon: Icon(Icons.close, color: c.textPrimary),
                         ),
                       ],
                     ),
-                    const Divider(height: 24),
+                    Divider(height: 24, color: c.border),
                     Text(
                       isUrdu ? 'مرحلہ منتخب کریں:' : 'Update Case Stage:',
                       style: TextStyle(
                         fontWeight: FontWeight.w600,
                         fontSize: 13,
-                        color: AppColors.primaryDark,
+                        color: c.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 10),
@@ -129,10 +130,10 @@ class AdminCaseCard extends StatelessWidget {
                         return ChoiceChip(
                           label: Text(st),
                           selected: isSel,
-                          selectedColor: AppColors.primary,
-                          backgroundColor: AppColors.chipBackground,
+                          selectedColor: c.primary,
+                          backgroundColor: c.softTealSurface,
                           labelStyle: TextStyle(
-                            color: isSel ? Colors.white : AppColors.primaryDark,
+                            color: isSel ? Colors.white : c.textPrimary,
                             fontWeight: FontWeight.w600,
                             fontSize: 12,
                           ),
@@ -150,7 +151,7 @@ class AdminCaseCard extends StatelessWidget {
                       style: TextStyle(
                         fontWeight: FontWeight.w600,
                         fontSize: 13,
-                        color: AppColors.primaryDark,
+                        color: c.textPrimary,
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -161,16 +162,16 @@ class AdminCaseCard extends StatelessWidget {
                         hintText: isUrdu
                             ? 'کمیٹی کے فیصلوں، پیشی کی تاریخ یا کارروائی کی تفصیل لکھیں...'
                             : 'Enter hearing dates, investigation findings or remarks...',
-                        hintStyle: TextStyle(fontSize: 12, color: AppColors.textMuted),
+                        hintStyle: TextStyle(fontSize: 12, color: c.textMuted),
                         filled: true,
-                        fillColor: AppColors.chipBackground,
+                        fillColor: c.softTealSurface,
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(color: AppColors.cardBorder),
+                          borderSide: BorderSide(color: c.border),
                         ),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
-                          borderSide: BorderSide(color: AppColors.cardBorder),
+                          borderSide: BorderSide(color: c.border),
                         ),
                       ),
                     ),
@@ -189,7 +190,7 @@ class AdminCaseCard extends StatelessWidget {
                           onStatusUpdated?.call();
                           ScaffoldMessenger.of(context).showSnackBar(
                             SnackBar(
-                              backgroundColor: AppColors.primaryDark,
+                              backgroundColor: c.deepTeal,
                               content: Text(
                                 isUrdu
                                     ? '$caseId کا اسٹیٹس تبدیل ہو کر "$selectedStatus" ہو گیا ہے۔'
@@ -201,7 +202,7 @@ class AdminCaseCard extends StatelessWidget {
                         icon: const Icon(Icons.check_circle_rounded, size: 18),
                         label: Text(AppText.of(context, 'update_status_btn')),
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
+                          backgroundColor: c.primary,
                           foregroundColor: Colors.white,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                         ),
@@ -219,6 +220,8 @@ class AdminCaseCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    final isDark = AppColors.isDarkContext(context);
     final id = caseData['id'] ?? '';
     final type = caseData['type'] ?? '';
     final student = caseData['student'] ?? 'Confidential Student';
@@ -229,19 +232,19 @@ class AdminCaseCard extends StatelessWidget {
     final description = caseData['description'] ?? '';
     final remark = caseData['remark'];
 
-    final statColor = _statusColor(status);
-    final priColor = _priorityColor(priority);
+    final statColor = _statusColor(c, isDark, status);
+    final priColor = _priorityColor(c, isDark, priority);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 14),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.cardBackground,
+        color: c.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.cardBorder, width: 1.2),
+        border: Border.all(color: c.border, width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(AppColors.isDark ? 0.3 : 0.03),
+            color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.03),
             blurRadius: 8,
             offset: const Offset(0, 3),
           ),
@@ -255,17 +258,17 @@ class AdminCaseCard extends StatelessWidget {
             children: [
               Text(
                 id,
-                style: const TextStyle(
+                style: TextStyle(
                   fontWeight: FontWeight.bold,
                   fontSize: 14,
-                  color: AppColors.primary,
+                  color: c.primary,
                 ),
               ),
               const Spacer(),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                 decoration: BoxDecoration(
-                  color: priColor.withOpacity(0.12),
+                  color: priColor.withValues(alpha: 0.14),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: Text(
@@ -281,7 +284,7 @@ class AdminCaseCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                 decoration: BoxDecoration(
-                  color: statColor.withOpacity(0.15),
+                  color: statColor.withValues(alpha: 0.16),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
@@ -303,7 +306,7 @@ class AdminCaseCard extends StatelessWidget {
             style: TextStyle(
               fontSize: 17,
               fontWeight: FontWeight.bold,
-              color: AppColors.primaryDark,
+              color: c.textPrimary,
             ),
           ),
           const SizedBox(height: 4),
@@ -311,11 +314,11 @@ class AdminCaseCard extends StatelessWidget {
           // Student Complainant
           Row(
             children: [
-              const Icon(Icons.person_outline_rounded, size: 14, color: AppColors.textMuted),
+              Icon(Icons.person_outline_rounded, size: 14, color: c.textMuted),
               const SizedBox(width: 4),
               Text(
                 student,
-                style: TextStyle(fontSize: 12, color: AppColors.textSecondary, fontWeight: FontWeight.w500),
+                style: TextStyle(fontSize: 12, color: c.textSecondary, fontWeight: FontWeight.w500),
               ),
             ],
           ),
@@ -324,16 +327,16 @@ class AdminCaseCard extends StatelessWidget {
           // Date & Location
           Row(
             children: [
-              const Icon(Icons.schedule_rounded, size: 13, color: AppColors.textMuted),
+              Icon(Icons.schedule_rounded, size: 13, color: c.textMuted),
               const SizedBox(width: 4),
-              Text(date, style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+              Text(date, style: TextStyle(fontSize: 11, color: c.textMuted)),
               const SizedBox(width: 12),
-              const Icon(Icons.location_on_outlined, size: 13, color: AppColors.textMuted),
+              Icon(Icons.location_on_outlined, size: 13, color: c.textMuted),
               const SizedBox(width: 3),
               Expanded(
                 child: Text(
                   location,
-                  style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+                  style: TextStyle(fontSize: 11, color: c.textMuted),
                   overflow: TextOverflow.ellipsis,
                 ),
               ),
@@ -346,7 +349,7 @@ class AdminCaseCard extends StatelessWidget {
             description,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: TextStyle(fontSize: 12, color: AppColors.textSecondary, height: 1.3),
+            style: TextStyle(fontSize: 12, color: c.textSecondary, height: 1.3),
           ),
 
           // Remarks if any
@@ -356,18 +359,18 @@ class AdminCaseCard extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.all(10),
               decoration: BoxDecoration(
-                color: AppColors.chipBackground,
+                color: c.softTealSurface,
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Icon(Icons.note_alt_outlined, size: 14, color: AppColors.primary),
+                  Icon(Icons.note_alt_outlined, size: 14, color: c.primary),
                   const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       'Committee: $remark',
-                      style: TextStyle(fontSize: 11, color: AppColors.primaryDark, fontStyle: FontStyle.italic),
+                      style: TextStyle(fontSize: 11, color: c.textPrimary, fontStyle: FontStyle.italic),
                     ),
                   ),
                 ],
@@ -376,7 +379,7 @@ class AdminCaseCard extends StatelessWidget {
           ],
 
           const SizedBox(height: 12),
-          const Divider(height: 1, color: AppColors.cardBorder),
+          Divider(height: 1, color: c.border),
           const SizedBox(height: 8),
 
           // Action button
@@ -390,7 +393,7 @@ class AdminCaseCard extends StatelessWidget {
                 style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 12),
               ),
               style: TextButton.styleFrom(
-                foregroundColor: AppColors.primary,
+                foregroundColor: c.primary,
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
               ),
             ),

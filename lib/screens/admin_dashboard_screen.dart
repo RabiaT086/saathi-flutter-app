@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../theme/app_colors.dart';
 import '../app_state.dart';
 import '../data_store.dart';
+import '../services/auth_service.dart';
 import '../widgets/admin_stat_card.dart';
 import '../widgets/admin_case_card.dart';
 import '../widgets/admin_drawer.dart';
@@ -63,40 +64,46 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     final isUrdu = AppState.isUrdu.value;
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.cardBackground,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: Text(
-          isUrdu ? 'لاگ آؤٹ کی تصدیق' : 'Confirm Logout',
-          style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.primaryDark),
-        ),
-        content: Text(
-          isUrdu
-              ? 'کیا آپ واقعی ایڈمن / اتھارٹی پورٹل سے لاگ آؤٹ کرنا چاہتے ہیں؟'
-              : 'Are you sure you want to log out of the Authority Portal?',
-          style: TextStyle(color: AppColors.textSecondary),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(isUrdu ? 'منسوخ' : 'Cancel', style: TextStyle(color: AppColors.textMuted)),
+      builder: (ctx) {
+        final c = AppColors.of(ctx);
+        return AlertDialog(
+          backgroundColor: c.surface,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+          title: Text(
+            isUrdu ? 'لاگ آؤٹ کی تصدیق' : 'Confirm Logout',
+            style: TextStyle(fontWeight: FontWeight.bold, color: c.textPrimary),
           ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(ctx);
-              Navigator.pushReplacement(
-                context,
-                MaterialPageRoute(builder: (context) => const LoginScreen()),
-              );
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AppColors.danger,
-              foregroundColor: Colors.white,
+          content: Text(
+            isUrdu
+                ? 'کیا آپ واقعی ایڈمن / اتھارٹی پورٹل سے لاگ آؤٹ کرنا چاہتے ہیں؟'
+                : 'Are you sure you want to log out of the Authority Portal?',
+            style: TextStyle(color: c.textSecondary),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(isUrdu ? 'منسوخ' : 'Cancel', style: TextStyle(color: c.textMuted)),
             ),
-            child: Text(isUrdu ? 'لاگ آؤٹ' : 'Logout'),
-          ),
-        ],
-      ),
+            ElevatedButton(
+              onPressed: () async {
+                Navigator.pop(ctx);
+                await AppState.markOnboardingSeen();
+                await AuthService().signOut();
+                if (!context.mounted) return;
+                Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
+                  MaterialPageRoute(builder: (context) => const LoginScreen()),
+                  (route) => false,
+                );
+              },
+              style: ElevatedButton.styleFrom(
+                backgroundColor: c.sosButton,
+                foregroundColor: Colors.white,
+              ),
+              child: Text(isUrdu ? 'لاگ آؤٹ' : 'Logout'),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -109,6 +116,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
         DataStore.emergencyAlerts,
       ]),
       builder: (context, _) {
+        final c = AppColors.of(context);
         final allCases = DataStore.cases.value;
         final allAlerts = DataStore.emergencyAlerts.value;
 
@@ -126,7 +134,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           },
           child: Scaffold(
             key: _scaffoldKey,
-            backgroundColor: AppColors.background,
+            backgroundColor: c.background,
             drawer: AdminDrawer(
               onSwitchToCases: () {
                 setState(() {
@@ -157,14 +165,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   // --- TOP CUSTOM HEADER ---
   Widget _buildHeader(BuildContext context, int totalCount) {
+    final c = AppColors.of(context);
     final isUrdu = AppState.isUrdu.value;
     final isDashboard = _currentTabIndex == 0;
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: AppColors.cardBackground,
-        border: Border(bottom: BorderSide(color: AppColors.cardBorder, width: 1)),
+        color: c.surface,
+        border: Border(bottom: BorderSide(color: c.border, width: 1)),
       ),
       child: Row(
         children: [
@@ -179,30 +188,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               },
               borderRadius: BorderRadius.circular(12),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                padding: const EdgeInsets.all(9),
                 decoration: BoxDecoration(
-                  color: AppColors.chipBackground,
+                  color: c.softTealSurface,
                   borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.cardBorder),
+                  border: Border.all(color: c.border),
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.arrow_back_rounded,
-                      size: 20,
-                      color: AppColors.primaryDark,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      AppText.of(context, 'back'),
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: AppColors.primaryDark,
-                      ),
-                    ),
-                  ],
+                child: Icon(
+                  Icons.arrow_back_rounded,
+                  size: 20,
+                  color: c.textPrimary,
                 ),
               ),
             )
@@ -210,7 +205,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             IconButton(
               onPressed: () => _scaffoldKey.currentState?.openDrawer(),
               icon: const Icon(Icons.menu_rounded, size: 24),
-              color: AppColors.primaryDark,
+              color: c.textPrimary,
               tooltip: 'Authority Menu',
             ),
           const SizedBox(width: 8),
@@ -218,7 +213,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             width: 40,
             height: 40,
             decoration: BoxDecoration(
-              color: isDashboard ? const Color(0xFF134E4A) : AppColors.primary,
+              color: isDashboard ? c.deepTeal : c.primary,
               shape: BoxShape.circle,
             ),
             child: Icon(
@@ -240,7 +235,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   style: TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.bold,
-                    color: AppColors.primaryDark,
+                    color: c.textPrimary,
                     letterSpacing: -0.3,
                   ),
                 ),
@@ -250,7 +245,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       : '$totalCount ${isUrdu ? "شکایات" : "complaints"}',
                   style: TextStyle(
                     fontSize: 11.5,
-                    color: AppColors.textSecondary,
+                    color: c.textSecondary,
                     fontWeight: FontWeight.w400,
                   ),
                 ),
@@ -263,14 +258,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             child: Container(
               padding: const EdgeInsets.all(9),
               decoration: BoxDecoration(
-                color: AppColors.chipBackground,
+                color: c.softTealSurface,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppColors.cardBorder),
+                border: Border.all(color: c.border),
               ),
-              child: const Icon(
+              child: Icon(
                 Icons.logout_rounded,
                 size: 20,
-                color: AppColors.danger,
+                color: c.danger,
               ),
             ),
           ),
@@ -284,26 +279,28 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     List<Map<String, String>> cases,
     List<Map<String, String>> alerts,
   ) {
+    final c = AppColors.of(context);
+    final isDark = AppColors.isDarkContext(context);
     final isUrdu = AppState.isUrdu.value;
 
     final totalComplaints = cases.length;
-    final openCases = cases.where((c) {
-      final s = (c['status'] ?? '').toLowerCase();
+    final openCases = cases.where((item) {
+      final s = (item['status'] ?? '').toLowerCase();
       return s == 'submitted' || s == 'under review' || s == 'investigation';
     }).length;
 
-    final highPriority = cases.where((c) => (c['priority'] ?? '').toUpperCase() == 'HIGH').length;
+    final highPriority = cases.where((item) => (item['priority'] ?? '').toUpperCase() == 'HIGH').length;
     final activeAlerts = alerts.where((a) => a['status'] == 'Active').length;
 
-    final countSubmitted = cases.where((c) => (c['status'] ?? '').toLowerCase() == 'submitted').length;
-    final countUnderReview = cases.where((c) => (c['status'] ?? '').toLowerCase() == 'under review').length;
-    final countInvestigation = cases.where((c) => (c['status'] ?? '').toLowerCase() == 'investigation').length;
-    final countResolved = cases.where((c) => (c['status'] ?? '').toLowerCase() == 'resolved').length;
-    final countClosed = cases.where((c) => (c['status'] ?? '').toLowerCase() == 'closed').length;
+    final countSubmitted = cases.where((item) => (item['status'] ?? '').toLowerCase() == 'submitted').length;
+    final countUnderReview = cases.where((item) => (item['status'] ?? '').toLowerCase() == 'under review').length;
+    final countInvestigation = cases.where((item) => (item['status'] ?? '').toLowerCase() == 'investigation').length;
+    final countResolved = cases.where((item) => (item['status'] ?? '').toLowerCase() == 'resolved').length;
+    final countClosed = cases.where((item) => (item['status'] ?? '').toLowerCase() == 'closed').length;
 
-    final needsAttention = cases.where((c) {
-      final isHigh = (c['priority'] ?? '').toUpperCase() == 'HIGH';
-      final isSubmitted = (c['status'] ?? '').toLowerCase() == 'submitted';
+    final needsAttention = cases.where((item) {
+      final isHigh = (item['priority'] ?? '').toUpperCase() == 'HIGH';
+      final isSubmitted = (item['status'] ?? '').toLowerCase() == 'submitted';
       return isHigh || isSubmitted;
     }).take(3).toList();
 
@@ -321,14 +318,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   title: AppText.of(context, 'total_complaints'),
                   value: '$totalComplaints',
                   icon: Icons.article_outlined,
-                  iconColor: const Color(0xFF2563EB),
-                  borderColor: const Color(0xFF2563EB),
+                  iconColor: isDark ? const Color(0xFF60A5FA) : const Color(0xFF2563EB),
+                  borderColor: isDark ? const Color(0xFF3B82F6) : const Color(0xFF2563EB),
                   borderWidth: 1.8,
-                  backgroundColor: AppColors.isDark
-                      ? const Color(0xFF131D2E)
+                  backgroundColor: isDark
+                      ? const Color(0xFF172638)
                       : const Color(0xFFF0F7FF),
-                  valueColor: const Color(0xFF1D4ED8),
-                  glowColor: const Color(0xFF2563EB).withOpacity(0.12),
+                  valueColor: isDark ? const Color(0xFF93C5FD) : const Color(0xFF1D4ED8),
+                  glowColor: const Color(0xFF2563EB).withValues(alpha: 0.12),
                   onTap: () {
                     setState(() {
                       _currentTabIndex = 1;
@@ -345,14 +342,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   title: AppText.of(context, 'open_cases'),
                   value: '$openCases',
                   icon: Icons.trending_up_rounded,
-                  iconColor: const Color(0xFF16A34A),
-                  borderColor: const Color(0xFF16A34A),
+                  iconColor: isDark ? c.success : const Color(0xFF16A34A),
+                  borderColor: isDark ? const Color(0xFF22C55E) : const Color(0xFF16A34A),
                   borderWidth: 1.8,
-                  backgroundColor: AppColors.isDark
-                      ? const Color(0xFF11261B)
+                  backgroundColor: isDark
+                      ? const Color(0xFF162C22)
                       : const Color(0xFFF0FDF4),
-                  valueColor: const Color(0xFF15803D),
-                  glowColor: const Color(0xFF16A34A).withOpacity(0.12),
+                  valueColor: isDark ? c.success : const Color(0xFF15803D),
+                  glowColor: const Color(0xFF16A34A).withValues(alpha: 0.12),
                   onTap: () {
                     setState(() {
                       _currentTabIndex = 1;
@@ -373,14 +370,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   title: AppText.of(context, 'high_priority'),
                   value: '$highPriority',
                   icon: Icons.warning_amber_rounded,
-                  iconColor: const Color(0xFFEA580C),
-                  borderColor: const Color(0xFFF59E0B),
+                  iconColor: isDark ? c.warning : const Color(0xFFEA580C),
+                  borderColor: isDark ? c.warning : const Color(0xFFF59E0B),
                   borderWidth: 2.4,
-                  backgroundColor: AppColors.isDark
-                      ? const Color(0xFF2C190A)
+                  backgroundColor: isDark
+                      ? const Color(0xFF2D2312)
                       : const Color(0xFFFFF7ED),
-                  valueColor: const Color(0xFFC2410C),
-                  glowColor: const Color(0xFFF59E0B).withOpacity(0.28),
+                  valueColor: isDark ? c.warning : const Color(0xFFC2410C),
+                  glowColor: const Color(0xFFF59E0B).withValues(alpha: 0.28),
                   badgeText: isUrdu ? 'اہم' : 'HIGH',
                   onTap: () {
                     setState(() {
@@ -398,14 +395,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   title: AppText.of(context, 'emergency_alerts'),
                   value: '$activeAlerts',
                   icon: Icons.crisis_alert_rounded,
-                  iconColor: const Color(0xFFDC2626),
-                  borderColor: const Color(0xFFDC2626),
+                  iconColor: isDark ? c.danger : const Color(0xFFDC2626),
+                  borderColor: isDark ? c.danger : const Color(0xFFDC2626),
                   borderWidth: 2.4,
-                  backgroundColor: AppColors.isDark
-                      ? const Color(0xFF2F1012)
+                  backgroundColor: isDark
+                      ? const Color(0xFF33181A)
                       : const Color(0xFFFEF2F2),
-                  valueColor: const Color(0xFFDC2626),
-                  glowColor: const Color(0xFFDC2626).withOpacity(0.32),
+                  valueColor: isDark ? c.danger : const Color(0xFFDC2626),
+                  glowColor: const Color(0xFFDC2626).withValues(alpha: 0.32),
                   badgeText: isUrdu ? 'ایمرجنسی' : 'SOS',
                   onTap: () {
                     setState(() {
@@ -438,7 +435,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 style: TextStyle(
                   fontSize: 18,
                   fontWeight: FontWeight.bold,
-                  color: AppColors.primaryDark,
+                  color: c.textPrimary,
                 ),
               ),
               TextButton(
@@ -453,10 +450,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   children: [
                     Text(
                       AppText.of(context, 'manage_all'),
-                      style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.primary),
+                      style: TextStyle(fontWeight: FontWeight.w600, color: c.primary),
                     ),
                     const SizedBox(width: 4),
-                    const Icon(Icons.arrow_forward_rounded, size: 16, color: AppColors.primary),
+                    Icon(Icons.arrow_forward_rounded, size: 16, color: c.primary),
                   ],
                 ),
               ),
@@ -468,27 +465,27 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               width: double.infinity,
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: AppColors.cardBackground,
+                color: c.surface,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: AppColors.cardBorder),
+                border: Border.all(color: c.border),
               ),
               child: Center(
                 child: Text(
                   isUrdu ? 'کوئی فوری توجہ طلب کیس نہیں ہے۔' : 'All urgent complaints have been addressed!',
-                  style: TextStyle(color: AppColors.textMuted, fontSize: 13),
+                  style: TextStyle(color: c.textMuted, fontSize: 13),
                 ),
               ),
             )
           else
-            ...needsAttention.map((c) => AdminCaseCard(caseData: c)),
+            ...needsAttention.map((item) => AdminCaseCard(caseData: item)),
           const SizedBox(height: 20),
           Container(
             width: double.infinity,
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: AppColors.cardBackground,
+              color: c.surface,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppColors.cardBorder),
+              border: Border.all(color: c.border),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -498,13 +495,13 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   style: TextStyle(
                     fontSize: 15,
                     fontWeight: FontWeight.bold,
-                    color: AppColors.primaryDark,
+                    color: c.textPrimary,
                   ),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   '${AppText.of(context, "resolved_to_date")}: $countResolved of $totalComplaints ${isUrdu ? "شکایات" : "complaints"}',
-                  style: TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                  style: TextStyle(fontSize: 13, color: c.textSecondary),
                 ),
               ],
             ),
@@ -523,16 +520,18 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     required int resolved,
     required int closed,
   }) {
+    final c = AppColors.of(context);
+    final isDark = AppColors.isDarkContext(context);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
       decoration: BoxDecoration(
-        color: AppColors.cardBackground,
+        color: c.surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.cardBorder, width: 1.2),
+        border: Border.all(color: c.border, width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(AppColors.isDark ? 0.3 : 0.03),
+            color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.03),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -546,7 +545,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: AppColors.primaryDark,
+              color: c.textPrimary,
             ),
           ),
           const SizedBox(height: 20),
@@ -566,6 +565,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
   }
 
   Widget _buildStatusPill(BuildContext context, String statusLabel, int count) {
+    final c = AppColors.of(context);
     return InkWell(
       onTap: () {
         setState(() {
@@ -584,16 +584,16 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               style: TextStyle(
                 fontSize: 15,
                 fontWeight: FontWeight.bold,
-                color: AppColors.primaryDark,
+                color: c.textPrimary,
               ),
             ),
             const SizedBox(height: 8),
             Container(
               height: 22,
               width: 48,
-              decoration: const BoxDecoration(
-                color: Color(0xFF0D9488),
-                borderRadius: BorderRadius.vertical(
+              decoration: BoxDecoration(
+                color: c.primary,
+                borderRadius: const BorderRadius.vertical(
                   top: Radius.circular(14),
                   bottom: Radius.circular(2),
                 ),
@@ -608,7 +608,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               style: TextStyle(
                 fontSize: 9.5,
                 fontWeight: FontWeight.w600,
-                color: AppColors.textSecondary,
+                color: c.textSecondary,
                 height: 1.1,
               ),
             ),
@@ -620,6 +620,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   // --- HARASSMENT TYPES SECTION ---
   Widget _buildHarassmentTypesSection(BuildContext context, List<Map<String, String>> cases) {
+    final c = AppColors.of(context);
+    final isDark = AppColors.isDarkContext(context);
     final types = [
       'Verbal Harassment',
       'Cyber Harassment',
@@ -634,12 +636,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: AppColors.cardBackground,
+        color: c.surface,
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.cardBorder, width: 1.2),
+        border: Border.all(color: c.border, width: 1.2),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(AppColors.isDark ? 0.3 : 0.03),
+            color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.03),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -653,12 +655,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             style: TextStyle(
               fontSize: 16,
               fontWeight: FontWeight.bold,
-              color: AppColors.primaryDark,
+              color: c.textPrimary,
             ),
           ),
           const SizedBox(height: 14),
           ...types.map((t) {
-            final count = cases.where((c) => (c['type'] ?? '').toLowerCase() == t.toLowerCase()).length;
+            final count = cases.where((item) => (item['type'] ?? '').toLowerCase() == t.toLowerCase()).length;
             final ratio = cases.isEmpty ? 0.0 : count / total;
             final pct = cases.isEmpty ? 0 : (ratio * 100).toInt();
 
@@ -670,8 +672,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(t, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: AppColors.primaryDark)),
-                      Text('$count ($pct%)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: AppColors.textSecondary)),
+                      Text(t, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w500, color: c.textPrimary)),
+                      Text('$count ($pct%)', style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: c.textSecondary)),
                     ],
                   ),
                   const SizedBox(height: 5),
@@ -680,9 +682,9 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     child: LinearProgressIndicator(
                       value: ratio,
                       minHeight: 7,
-                      backgroundColor: AppColors.chipBackground,
+                      backgroundColor: c.softTealSurface,
                       valueColor: AlwaysStoppedAnimation<Color>(
-                        count > 0 ? AppColors.primary : AppColors.cardBorder,
+                        count > 0 ? c.primary : c.border,
                       ),
                     ),
                   ),
@@ -700,41 +702,42 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     List<Map<String, String>> allCases,
     List<Map<String, String>> allAlerts,
   ) {
+    final c = AppColors.of(context);
     final isUrdu = AppState.isUrdu.value;
     final activeAlerts = allAlerts.where((a) => a['status'] == 'Active').toList();
 
     // Filter by category chip
     var filtered = allCases;
     if (_selectedFilter == 'Open') {
-      filtered = filtered.where((c) {
-        final s = (c['status'] ?? '').toLowerCase();
+      filtered = filtered.where((item) {
+        final s = (item['status'] ?? '').toLowerCase();
         return s == 'submitted' || s == 'under review' || s == 'investigation';
       }).toList();
     } else if (_selectedFilter == 'High Priority') {
-      filtered = filtered.where((c) => (c['priority'] ?? '').toUpperCase() == 'HIGH').toList();
+      filtered = filtered.where((item) => (item['priority'] ?? '').toUpperCase() == 'HIGH').toList();
     } else if (_selectedFilter == 'Emergency') {
-      filtered = filtered.where((c) {
-        final desc = (c['description'] ?? '').toLowerCase();
-        final type = (c['type'] ?? '').toLowerCase();
-        final priority = (c['priority'] ?? '').toUpperCase();
+      filtered = filtered.where((item) {
+        final desc = (item['description'] ?? '').toLowerCase();
+        final type = (item['type'] ?? '').toLowerCase();
+        final priority = (item['priority'] ?? '').toUpperCase();
         return priority == 'HIGH' || desc.contains('emergency') || desc.contains('urgent') || type.contains('physical');
       }).toList();
     } else if (_selectedFilter != 'All') {
-      filtered = filtered.where((c) {
-        return (c['status'] ?? '').toLowerCase() == _selectedFilter.toLowerCase();
+      filtered = filtered.where((item) {
+        return (item['status'] ?? '').toLowerCase() == _selectedFilter.toLowerCase();
       }).toList();
     }
 
     // Filter by search query
     if (_searchQuery.isNotEmpty) {
-      filtered = filtered.where((c) {
-        final id = (c['id'] ?? '').toLowerCase();
-        final student = (c['student'] ?? '').toLowerCase();
-        final type = (c['type'] ?? '').toLowerCase();
-        final desc = (c['description'] ?? '').toLowerCase();
-        final loc = (c['location'] ?? '').toLowerCase();
-        final priority = (c['priority'] ?? '').toLowerCase();
-        final status = (c['status'] ?? '').toLowerCase();
+      filtered = filtered.where((item) {
+        final id = (item['id'] ?? '').toLowerCase();
+        final student = (item['student'] ?? '').toLowerCase();
+        final type = (item['type'] ?? '').toLowerCase();
+        final desc = (item['description'] ?? '').toLowerCase();
+        final loc = (item['location'] ?? '').toLowerCase();
+        final priority = (item['priority'] ?? '').toLowerCase();
+        final status = (item['status'] ?? '').toLowerCase();
         return id.contains(_searchQuery) ||
             student.contains(_searchQuery) ||
             type.contains(_searchQuery) ||
@@ -752,23 +755,26 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
           child: Container(
             decoration: BoxDecoration(
-              color: AppColors.cardBackground,
+              color: c.surface,
               borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: AppColors.cardBorder),
+              border: Border.all(color: c.border),
             ),
             child: TextField(
               controller: _searchController,
               decoration: InputDecoration(
                 hintText: AppText.of(context, 'search_cases_hint'),
-                hintStyle: TextStyle(fontSize: 13, color: AppColors.textMuted),
-                prefixIcon: const Icon(Icons.search_rounded, color: AppColors.textMuted),
+                hintStyle: TextStyle(fontSize: 13, color: c.textMuted),
+                prefixIcon: Icon(Icons.search_rounded, color: c.textMuted),
                 suffixIcon: _searchController.text.isNotEmpty
                     ? IconButton(
-                        icon: const Icon(Icons.clear_rounded, size: 18, color: AppColors.textMuted),
+                        icon: Icon(Icons.clear_rounded, size: 18, color: c.textMuted),
                         onPressed: () => _searchController.clear(),
                       )
                     : null,
                 border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                filled: false,
                 contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
               ),
             ),
@@ -787,11 +793,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               final filter = _filters[index];
               final isSelected = _selectedFilter.toLowerCase() == filter.toLowerCase();
 
-              Color chipActiveColor = const Color(0xFF0D9488);
+              Color chipActiveColor = c.primary;
               if (filter == 'Emergency') {
-                chipActiveColor = const Color(0xFFDC2626);
+                chipActiveColor = c.sosButton;
               } else if (filter == 'High Priority') {
-                chipActiveColor = const Color(0xFFEA580C);
+                chipActiveColor = c.warning;
               } else if (filter == 'Open') {
                 chipActiveColor = const Color(0xFF16A34A);
               }
@@ -839,10 +845,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                   duration: const Duration(milliseconds: 200),
                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                   decoration: BoxDecoration(
-                    color: isSelected ? chipActiveColor : AppColors.cardBackground,
+                    color: isSelected ? chipActiveColor : c.surface,
                     borderRadius: BorderRadius.circular(22),
                     border: Border.all(
-                      color: isSelected ? chipActiveColor : AppColors.cardBorder,
+                      color: isSelected ? chipActiveColor : c.border,
                       width: 1.2,
                     ),
                   ),
@@ -852,7 +858,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                        color: isSelected ? Colors.white : AppColors.textSecondary,
+                        color: isSelected ? Colors.white : c.textSecondary,
                       ),
                     ),
                   ),
@@ -875,14 +881,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     padding: const EdgeInsets.only(bottom: 8, top: 4),
                     child: Row(
                       children: [
-                        const Icon(Icons.crisis_alert_rounded, color: Color(0xFFDC2626), size: 18),
+                        Icon(Icons.crisis_alert_rounded, color: c.danger, size: 18),
                         const SizedBox(width: 6),
                         Text(
                           isUrdu ? 'لائیو ایمرجنسی ایس او ایس الرٹس' : 'Live Emergency SOS Alerts',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 14,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFFDC2626),
+                            color: c.danger,
                           ),
                         ),
                       ],
@@ -897,7 +903,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.bold,
-                        color: AppColors.primaryDark,
+                        color: c.textPrimary,
                       ),
                     ),
                   ),
@@ -906,22 +912,22 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                     margin: const EdgeInsets.only(bottom: 12),
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF16A34A).withOpacity(0.1),
+                      color: c.success.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: const Color(0xFF16A34A).withOpacity(0.3)),
+                      border: Border.all(color: c.success.withValues(alpha: 0.3)),
                     ),
                     child: Row(
                       children: [
-                        const Icon(Icons.check_circle_outline_rounded, color: Color(0xFF16A34A), size: 20),
+                        Icon(Icons.check_circle_outline_rounded, color: c.success, size: 20),
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
                             isUrdu
                                 ? 'کوئی فعال ایمرجنسی الرٹ نہیں ہے۔ نیچے فوری شکایات ملاحظہ کریں۔'
                                 : 'No active SOS alerts. Showing urgent complaints below.',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12.5,
-                              color: Color(0xFF16A34A),
+                              color: c.success,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -936,8 +942,8 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 _buildEmptyState(context)
               else
                 ...filtered.map(
-                  (c) => AdminCaseCard(
-                    caseData: c,
+                  (item) => AdminCaseCard(
+                    caseData: item,
                     onStatusUpdated: () => setState(() {}),
                   ),
                 ),
@@ -950,16 +956,18 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   // --- EMERGENCY ALERT CARD IN CASE MANAGEMENT ---
   Widget _buildEmergencyAlertCard(BuildContext context, Map<String, String> alert, bool isUrdu) {
+    final c = AppColors.of(context);
+    final isDark = AppColors.isDarkContext(context);
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: AppColors.isDark ? const Color(0xFF2F1012) : const Color(0xFFFEF2F2),
+        color: isDark ? const Color(0xFF33181A) : const Color(0xFFFEF2F2),
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFDC2626), width: 1.8),
+        border: Border.all(color: c.danger, width: 1.8),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFFDC2626).withOpacity(0.15),
+            color: c.danger.withValues(alpha: 0.15),
             blurRadius: 10,
             offset: const Offset(0, 3),
           ),
@@ -973,10 +981,10 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFDC2626).withOpacity(0.15),
+                  color: c.danger.withValues(alpha: 0.15),
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.crisis_alert_rounded, color: Color(0xFFDC2626), size: 22),
+                child: Icon(Icons.crisis_alert_rounded, color: c.danger, size: 22),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -988,15 +996,15 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                       style: TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.bold,
-                        color: AppColors.primaryDark,
+                        color: c.textPrimary,
                       ),
                     ),
                     Text(
                       'ID: ${alert['id'] ?? ''}',
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.danger,
+                        color: c.danger,
                       ),
                     ),
                   ],
@@ -1005,7 +1013,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFDC2626),
+                  color: c.sosButton,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Text(
@@ -1018,12 +1026,12 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           const SizedBox(height: 12),
           Row(
             children: [
-              const Icon(Icons.location_on_outlined, size: 16, color: AppColors.textMuted),
+              Icon(Icons.location_on_outlined, size: 16, color: c.textMuted),
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
                   alert['location'] ?? '',
-                  style: const TextStyle(fontSize: 13, color: AppColors.textSecondary),
+                  style: TextStyle(fontSize: 13, color: c.textSecondary),
                 ),
               ),
             ],
@@ -1032,11 +1040,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             const SizedBox(height: 6),
             Row(
               children: [
-                const Icon(Icons.phone_outlined, size: 16, color: AppColors.textMuted),
+                Icon(Icons.phone_outlined, size: 16, color: c.textMuted),
                 const SizedBox(width: 6),
                 Text(
                   alert['phone']!,
-                  style: const TextStyle(fontSize: 13, color: AppColors.textSecondary, fontWeight: FontWeight.w500),
+                  style: TextStyle(fontSize: 13, color: c.textSecondary, fontWeight: FontWeight.w500),
                 ),
               ],
             ),
@@ -1047,7 +1055,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             children: [
               Text(
                 alert['time'] ?? '',
-                style: const TextStyle(fontSize: 11.5, color: AppColors.textMuted),
+                style: TextStyle(fontSize: 11.5, color: c.textMuted),
               ),
               ElevatedButton.icon(
                 onPressed: () {
@@ -1077,6 +1085,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   // --- EMPTY STATE CARD ---
   Widget _buildEmptyState(BuildContext context) {
+    final c = AppColors.of(context);
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
@@ -1084,14 +1093,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           width: double.infinity,
           padding: const EdgeInsets.symmetric(vertical: 36, horizontal: 20),
           decoration: BoxDecoration(
-            color: AppColors.cardBackground,
+            color: c.surface,
             borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: AppColors.cardBorder),
+            border: Border.all(color: c.border),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.inbox_rounded, size: 36, color: AppColors.textMuted.withOpacity(0.6)),
+              Icon(Icons.inbox_rounded, size: 36, color: c.textMuted.withValues(alpha: 0.6)),
               const SizedBox(height: 12),
               Text(
                 AppText.of(context, 'no_complaints_match'),
@@ -1099,7 +1108,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
                 style: TextStyle(
                   fontSize: 13.5,
                   fontWeight: FontWeight.w500,
-                  color: AppColors.textMuted,
+                  color: c.textMuted,
                 ),
               ),
             ],
@@ -1111,10 +1120,11 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
 
   // --- BOTTOM NAVIGATION BAR ---
   Widget _buildBottomNavigation(BuildContext context) {
+    final c = AppColors.of(context);
     return Container(
       decoration: BoxDecoration(
-        color: AppColors.cardBackground,
-        border: Border(top: BorderSide(color: AppColors.cardBorder)),
+        color: c.surface,
+        border: Border(top: BorderSide(color: c.border)),
       ),
       child: SafeArea(
         top: false,
@@ -1122,6 +1132,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           children: [
             Expanded(
               child: _buildBottomNavItem(
+                context,
                 index: 0,
                 icon: Icons.dashboard_outlined,
                 activeIcon: Icons.dashboard_rounded,
@@ -1130,6 +1141,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
             ),
             Expanded(
               child: _buildBottomNavItem(
+                context,
                 index: 1,
                 icon: Icons.folder_open_outlined,
                 activeIcon: Icons.folder_rounded,
@@ -1142,12 +1154,14 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
     );
   }
 
-  Widget _buildBottomNavItem({
+  Widget _buildBottomNavItem(
+    BuildContext context, {
     required int index,
     required IconData icon,
     required IconData activeIcon,
     required String label,
   }) {
+    final c = AppColors.of(context);
     final isSelected = _currentTabIndex == index;
     return InkWell(
       onTap: () {
@@ -1162,7 +1176,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
           children: [
             Icon(
               isSelected ? activeIcon : icon,
-              color: isSelected ? AppColors.primary : AppColors.textMuted,
+              color: isSelected ? c.primary : c.textMuted,
               size: 24,
             ),
             const SizedBox(height: 4),
@@ -1171,7 +1185,7 @@ class _AdminDashboardScreenState extends State<AdminDashboardScreen> {
               style: TextStyle(
                 fontSize: 11.5,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                color: isSelected ? AppColors.primary : AppColors.textMuted,
+                color: isSelected ? c.primary : c.textMuted,
               ),
             ),
           ],

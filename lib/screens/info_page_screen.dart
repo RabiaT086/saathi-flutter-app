@@ -10,18 +10,19 @@ class InfoPageScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: c.background,
       appBar: AppBar(
-        backgroundColor: AppColors.background,
+        backgroundColor: c.background,
         elevation: 0,
-        title: Text(title, style: const TextStyle(color: AppColors.primaryDark, fontWeight: FontWeight.bold)),
+        title: Text(title, style: TextStyle(color: c.textPrimary, fontWeight: FontWeight.bold)),
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Text(
           content,
-          style: const TextStyle(fontSize: 14, color: AppColors.textSecondary, height: 1.6),
+          style: TextStyle(fontSize: 14, color: c.textSecondary, height: 1.6),
         ),
       ),
     );

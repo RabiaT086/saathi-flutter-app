@@ -31,9 +31,11 @@ class AdminStatCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final effectiveBorderColor = borderColor ?? AppColors.cardBorder;
-    final effectiveIconColor = iconColor ?? AppColors.primary;
-    final effectiveBgColor = backgroundColor ?? AppColors.cardBackground;
+    final c = AppColors.of(context);
+    final isDark = AppColors.isDarkContext(context);
+    final effectiveBorderColor = borderColor ?? c.border;
+    final effectiveIconColor = iconColor ?? c.primary;
+    final effectiveBgColor = backgroundColor ?? c.surface;
 
     return Material(
       color: Colors.transparent,
@@ -56,7 +58,7 @@ class AdminStatCard extends StatelessWidget {
                 )
               else
                 BoxShadow(
-                  color: Colors.black.withOpacity(AppColors.isDark ? 0.3 : 0.04),
+                  color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.04),
                   blurRadius: 10,
                   offset: const Offset(0, 4),
                 ),
@@ -71,7 +73,7 @@ class AdminStatCard extends StatelessWidget {
                   Container(
                     padding: const EdgeInsets.all(8),
                     decoration: BoxDecoration(
-                      color: effectiveIconColor.withOpacity(0.15),
+                      color: effectiveIconColor.withValues(alpha: 0.15),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Icon(icon, color: effectiveIconColor, size: 22),
@@ -80,9 +82,9 @@ class AdminStatCard extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                       decoration: BoxDecoration(
-                        color: effectiveIconColor.withOpacity(0.15),
+                        color: effectiveIconColor.withValues(alpha: 0.15),
                         borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: effectiveIconColor.withOpacity(0.5), width: 1),
+                        border: Border.all(color: effectiveIconColor.withValues(alpha: 0.5), width: 1),
                       ),
                       child: Text(
                         badgeText!,
@@ -102,7 +104,7 @@ class AdminStatCard extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 30,
                   fontWeight: FontWeight.bold,
-                  color: valueColor ?? AppColors.primaryDark,
+                  color: valueColor ?? c.textPrimary,
                   letterSpacing: -0.5,
                 ),
               ),
@@ -114,7 +116,7 @@ class AdminStatCard extends StatelessWidget {
                 style: TextStyle(
                   fontSize: 13,
                   fontWeight: FontWeight.w500,
-                  color: AppColors.textSecondary,
+                  color: c.textSecondary,
                 ),
               ),
             ],

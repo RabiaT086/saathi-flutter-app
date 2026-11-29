@@ -17,33 +17,37 @@ class AdminActionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: AppColors.cardBackground,
+        color: c.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.cardBorder),
+        border: Border.all(color: c.border),
       ),
-      child: ListTile(
-        onTap: onTap,
-        contentPadding: const EdgeInsets.all(12),
-        leading: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: AppColors.chipBackground,
-            borderRadius: BorderRadius.circular(14),
+      child: Material(
+        color: Colors.transparent,
+        child: ListTile(
+          onTap: onTap,
+          contentPadding: const EdgeInsets.all(12),
+          leading: Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: c.softTealSurface,
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(icon, color: c.primary),
           ),
-          child: Icon(icon, color: AppColors.primary),
+          title: Text(
+            title,
+            style: TextStyle(fontWeight: FontWeight.bold, color: c.textPrimary),
+          ),
+          subtitle: Text(
+            subtitle,
+            style: TextStyle(color: c.textSecondary),
+          ),
+          trailing: Icon(Icons.arrow_forward_ios_rounded, size: 16, color: c.textMuted),
         ),
-        title: Text(
-          title,
-          style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.primaryDark),
-        ),
-        subtitle: Text(
-          subtitle,
-          style: const TextStyle(color: AppColors.textSecondary),
-        ),
-        trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16),
       ),
     );
   }

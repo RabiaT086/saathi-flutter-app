@@ -126,10 +126,12 @@ class _ChatScreenState extends State<ChatScreen> {
     return AnimatedBuilder(
       animation: AppState.listenable,
       builder: (context, _) {
+        final c = AppColors.of(context);
+        final isDark = AppColors.isDarkContext(context);
         final isUrdu = AppState.isUrdu.value;
 
         return Scaffold(
-          backgroundColor: AppColors.background,
+          backgroundColor: c.background,
           body: SafeArea(
             child: Column(
               children: [
@@ -139,8 +141,8 @@ class _ChatScreenState extends State<ChatScreen> {
                     width: double.infinity,
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [AppColors.primaryDark, AppColors.primary],
+                      gradient: LinearGradient(
+                        colors: [c.headerGradientStart, c.headerGradientEnd],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),
@@ -182,20 +184,20 @@ class _ChatScreenState extends State<ChatScreen> {
                   margin: const EdgeInsets.symmetric(horizontal: 16),
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFFDECEA),
+                    color: c.dangerSurface,
                     borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: const Color(0xFFF5C6C0)),
+                    border: Border.all(color: c.dangerBorder),
                   ),
                   child: Row(
                     children: [
-                      const Icon(Icons.shield_outlined, size: 16, color: Colors.brown),
+                      Icon(Icons.shield_outlined, size: 16, color: isDark ? c.danger : Colors.brown),
                       const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           isUrdu
                               ? 'یہ چیٹ بوٹ عمومی رہنمائی کے لیے ہے۔ ہنگامی صورت میں فورا ًSOS استعمال کریں۔'
                               : 'This AI provides guidance based on university policy. For immediate danger, use SOS.',
-                          style: const TextStyle(fontSize: 11, color: Colors.brown),
+                          style: TextStyle(fontSize: 11, color: isDark ? c.textPrimary : Colors.brown),
                         ),
                       ),
                     ],
@@ -216,22 +218,22 @@ class _ChatScreenState extends State<ChatScreen> {
                             margin: const EdgeInsets.only(bottom: 12),
                             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                             decoration: BoxDecoration(
-                              color: AppColors.cardBackground,
+                              color: c.surface,
                               borderRadius: BorderRadius.circular(16),
-                              border: Border.all(color: AppColors.cardBorder),
+                              border: Border.all(color: c.border),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                const SizedBox(
+                                SizedBox(
                                   width: 14,
                                   height: 14,
-                                  child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.primary),
+                                  child: CircularProgressIndicator(strokeWidth: 2, color: c.primary),
                                 ),
                                 const SizedBox(width: 10),
                                 Text(
                                   isUrdu ? 'ساتھی لکھ رہا ہے...' : 'Saathi is typing...',
-                                  style: const TextStyle(fontSize: 12, color: AppColors.textMuted, fontStyle: FontStyle.italic),
+                                  style: TextStyle(fontSize: 12, color: c.textMuted, fontStyle: FontStyle.italic),
                                 ),
                               ],
                             ),
@@ -253,13 +255,13 @@ class _ChatScreenState extends State<ChatScreen> {
                               padding: const EdgeInsets.all(14),
                               constraints: const BoxConstraints(maxWidth: 300),
                               decoration: BoxDecoration(
-                                color: isUser ? AppColors.primary : AppColors.cardBackground,
+                                color: isUser ? c.primary : c.surface,
                                 borderRadius: BorderRadius.circular(18),
-                                border: isUser ? null : Border.all(color: AppColors.cardBorder),
+                                border: isUser ? null : Border.all(color: c.border),
                               ),
                               child: Text(
                                 message['message']!,
-                                style: TextStyle(fontSize: 14, color: isUser ? Colors.white : AppColors.primaryDark, height: 1.35),
+                                style: TextStyle(fontSize: 14, color: isUser ? Colors.white : c.textPrimary, height: 1.35),
                               ),
                             ),
                             if (action == 'report')
@@ -271,7 +273,7 @@ class _ChatScreenState extends State<ChatScreen> {
                                   },
                                   icon: const Icon(Icons.description_outlined, size: 16),
                                   label: const Text('Open Complaint Form'),
-                                  style: TextButton.styleFrom(foregroundColor: AppColors.primary),
+                                  style: TextButton.styleFrom(foregroundColor: c.primary),
                                 ),
                               )
                             else if (action == 'emergency')
@@ -281,8 +283,8 @@ class _ChatScreenState extends State<ChatScreen> {
                                   onPressed: () {
                                     Navigator.push(context, MaterialPageRoute(builder: (context) => const EmergencyScreen()));
                                   },
-                                  icon: const Icon(Icons.emergency, size: 16, color: AppColors.danger),
-                                  label: const Text('Open Emergency SOS', style: TextStyle(color: AppColors.danger)),
+                                  icon: Icon(Icons.emergency, size: 16, color: c.danger),
+                                  label: Text('Open Emergency SOS', style: TextStyle(color: c.danger)),
                                 ),
                               )
                             else
@@ -304,10 +306,10 @@ class _ChatScreenState extends State<ChatScreen> {
                         return Padding(
                           padding: const EdgeInsets.only(right: 8),
                           child: ActionChip(
-                            label: Text(text, style: const TextStyle(fontSize: 12, color: AppColors.primaryDark)),
-                            backgroundColor: AppColors.chipBackground,
+                            label: Text(text, style: TextStyle(fontSize: 12, color: c.textPrimary)),
+                            backgroundColor: c.softTealSurface,
                             onPressed: () => sendMessage(text),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: AppColors.cardBorder.withOpacity(0.5))),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: BorderSide(color: c.border.withValues(alpha: 0.5))),
                           ),
                         );
                       }).toList(),
@@ -318,7 +320,10 @@ class _ChatScreenState extends State<ChatScreen> {
                 // Input field
                 Container(
                   padding: const EdgeInsets.all(12),
-                  color: AppColors.cardBackground,
+                  decoration: BoxDecoration(
+                    color: c.surface,
+                    border: Border(top: BorderSide(color: c.border)),
+                  ),
                   child: Row(
                     children: [
                       Expanded(
@@ -335,7 +340,7 @@ class _ChatScreenState extends State<ChatScreen> {
                       const SizedBox(width: 8),
                       CircleAvatar(
                         radius: 24,
-                        backgroundColor: AppColors.primary,
+                        backgroundColor: c.primary,
                         child: IconButton(
                           onPressed: () => sendMessage(),
                           icon: const Icon(Icons.send_rounded, color: Colors.white, size: 20),

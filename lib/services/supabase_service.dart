@@ -3,7 +3,6 @@ import 'package:flutter/foundation.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data_store.dart';
-import 'firestore_service.dart';
 
 /// Centralized service for Supabase authentication, database, and storage operations.
 /// Includes graceful fallback to [DataStore] when offline or before DB tables are configured.
@@ -135,8 +134,9 @@ class SupabaseService {
     return uploadedPaths;
   }
 
-  /// Submit a harassment complaint, storing locally and in Supabase
+  /// Submit a harassment complaint to Supabase (background sync; Firestore is primary)
   static Future<String> submitComplaint({
+    String? caseId,
     required String type,
     required String date,
     required String location,
@@ -147,17 +147,9 @@ class SupabaseService {
     List<String>? attachmentNames,
     String priority = 'MEDIUM',
   }) async {
-    // 1. Immediately store in local DataStore for responsive UI update
-    final localId = DataStore.addCase(
-      type: type,
-      date: date,
-      location: location,
-      description: description,
-      student: student,
-      priority: priority,
-    );
+    final localId = caseId ?? DataStore.generateCaseId();
 
-    // 2. Upload files if provided
+    // Upload files if provided
     List<String> storedAttachments = attachmentNames ?? [];
     if (files != null && files.isNotEmpty) {
       final uploaded = await uploadEvidenceFiles(files);
@@ -166,7 +158,7 @@ class SupabaseService {
       }
     }
 
-    // 3. Try persisting to Supabase complaints table
+    // Try persisting to Supabase complaints table
     try {
       if (client != null) {
         await client!.from('complaints').insert({
@@ -190,31 +182,20 @@ class SupabaseService {
     return localId;
   }
 
-  /// Trigger and record an Emergency SOS alert in both local DataStore and Supabase
+  /// Record an Emergency SOS alert in Supabase (background sync; Firestore is primary)
   static Future<void> triggerEmergencyAlert({
+    String? alertId,
     required String student,
     required String location,
     required String phone,
     String? mapsUrl,
   }) async {
-    final alertId = 'SOS-${DateTime.now().millisecondsSinceEpoch % 10000}';
-    final newAlert = {
-      'id': alertId,
-      'student': student,
-      'location': location,
-      'time': 'Just now',
-      'status': 'Active',
-      'phone': phone,
-      'mapsUrl': mapsUrl ?? '',
-    };
-
-    // Update local reactive list
-    DataStore.emergencyAlerts.value = [newAlert, ...DataStore.emergencyAlerts.value];
+    final resolvedAlertId = alertId ?? 'SOS-${DateTime.now().millisecondsSinceEpoch % 10000}';
 
     try {
       if (client != null) {
         await client!.from('emergency_alerts').insert({
-          'alert_id': alertId,
+          'alert_id': resolvedAlertId,
           'student_name': student,
           'location_text': location,
           'phone': phone,
@@ -228,10 +209,9 @@ class SupabaseService {
     }
   }
 
-  /// Update case status in both DataStore, Firestore, and Supabase
+  /// Update case status in both DataStore (which updates Firestore) and Supabase
   static Future<void> updateCaseStatus(String id, String newStatus, {String? remark}) async {
     DataStore.updateCaseStatus(id, newStatus, remark: remark);
-    FirestoreService().updateCaseStatus(id, newStatus, remark: remark).ignore();
     try {
       if (client != null) {
         await client!.from('complaints').update({

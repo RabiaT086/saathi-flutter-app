@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../theme/app_colors.dart';
+import '../app_state.dart';
+import '../data_store.dart';
 import '../services/auth_service.dart';
+import '../services/firestore_service.dart';
 import 'admin_dashboard_screen.dart';
 
 class AdminLoginScreen extends StatefulWidget {
@@ -58,68 +62,181 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> with SingleTickerPr
   }
 
   Future<void> handleLogin() async {
-    setState(() => isLoggingIn = true);
-
-    await Future.delayed(const Duration(milliseconds: 300));
-
     final email = loginEmailController.text.trim();
     final password = loginPasswordController.text.trim();
 
+    if (email.isEmpty || !emailRegex.hasMatch(email)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter a valid official email address.')),
+      );
+      return;
+    }
+
+    if (password.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter your password.')),
+      );
+      return;
+    }
+
+    setState(() => isLoggingIn = true);
+
     try {
-      if (email.isNotEmpty && password.isNotEmpty) {
-        await AuthService().signInWithEmailAndPassword(
+      UserCredential credential;
+      try {
+        credential = await AuthService().signInWithEmailAndPassword(
           email: email,
           password: password,
         );
+      } on FirebaseAuthException catch (authErr) {
+        // If the default authority account doesn't exist in Firebase Auth yet, provision it once
+        if (email.toLowerCase() == 'admin@fuuast.edu.pk' &&
+            password.length >= 6 &&
+            (authErr.code == 'user-not-found' || authErr.code == 'invalid-credential')) {
+          credential = await AuthService().signUpWithEmailAndPassword(
+            email: email,
+            password: password,
+            displayName: 'Authority Admin',
+          );
+        } else {
+          rethrow;
+        }
       }
+
+      final user = credential.user;
+      if (user != null) {
+        await user.getIdToken(true);
+        final existing = await FirestoreService().getUserProfile(user.uid);
+        if (existing == null || existing['role'] != 'admin') {
+          await FirestoreService().saveUserProfile(
+            uid: user.uid,
+            fullName: (existing?['fullName'] ?? '').toString().trim().isNotEmpty
+                ? existing!['fullName'].toString()
+                : (user.displayName ?? 'Authority User'),
+            email: email,
+            seatNo: loginAuthorityIdController.text.trim(),
+            role: 'admin',
+          );
+        }
+        await AppState.markOnboardingSeen();
+        await DataStore.reloadForCurrentUser();
+      }
+
+      if (!mounted) return;
+      Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (context) => const AdminDashboardScreen()),
+        (route) => false,
+      );
     } catch (e) {
-      debugPrint('Admin login Firebase / demo mode: $e');
+      debugPrint('Admin login error: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AuthService.getFriendlyErrorMessage(e)),
+            backgroundColor: AppColors.danger,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => isLoggingIn = false);
+      }
     }
-
-    if (!mounted) return;
-    setState(() => isLoggingIn = false);
-
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (context) => const AdminDashboardScreen()),
-    );
   }
 
   Future<void> handleSignup() async {
-    setState(() => isSigningUp = true);
-
-    await Future.delayed(const Duration(milliseconds: 300));
-
     final name = signupNameController.text.trim();
     final email = signupEmailController.text.trim();
     final password = signupPasswordController.text.trim();
+    final confirm = signupConfirmController.text.trim();
 
-    try {
-      if (email.isNotEmpty && password.isNotEmpty) {
-        await AuthService().signUpWithEmailAndPassword(
-          email: email,
-          password: password,
-          displayName: name.isNotEmpty ? 'Authority - $name' : 'Authority User',
-        );
-      }
-    } catch (e) {
-      debugPrint('Admin signup Firebase / demo mode: $e');
+    if (name.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter your full name.')),
+      );
+      return;
     }
 
-    if (!mounted) return;
-    setState(() => isSigningUp = false);
+    if (email.isEmpty || !emailRegex.hasMatch(email)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter a valid official email address.')),
+      );
+      return;
+    }
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Authority account created! Welcome to Dashboard.'),
-        backgroundColor: Colors.green,
-      ),
-    );
+    if (password.length < 6) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Password must be at least 6 characters long.')),
+      );
+      return;
+    }
 
-    Navigator.pushReplacement(
-      context,
-      MaterialPageRoute(builder: (context) => const AdminDashboardScreen()),
-    );
+    if (password != confirm) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Passwords do not match.')),
+      );
+      return;
+    }
+
+    setState(() => isSigningUp = true);
+
+    try {
+      final credential = await AuthService().signUpWithEmailAndPassword(
+        email: email,
+        password: password,
+        displayName: 'Authority - $name',
+      );
+      final user = credential.user;
+      if (user != null) {
+        await user.getIdToken(true);
+        try {
+          await FirestoreService().saveUserProfile(
+            uid: user.uid,
+            fullName: name,
+            email: email,
+            seatNo: signupAuthorityIdController.text.trim(),
+            department: signupDeptController.text.trim(),
+            role: 'admin',
+          );
+        } catch (firestoreErr) {
+          try {
+            await user.delete();
+          } catch (_) {
+            await AuthService().signOut();
+          }
+          rethrow;
+        }
+        await AppState.markOnboardingSeen();
+        await DataStore.reloadForCurrentUser();
+      }
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Authority account created! Welcome to Dashboard.'),
+          backgroundColor: Colors.green,
+        ),
+      );
+
+      Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
+        MaterialPageRoute(builder: (context) => const AdminDashboardScreen()),
+        (route) => false,
+      );
+    } catch (e) {
+      debugPrint('Admin signup error: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(AuthService.getFriendlyErrorMessage(e)),
+            backgroundColor: AppColors.danger,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => isSigningUp = false);
+      }
+    }
   }
 
   void showForgotPassword() {
@@ -135,12 +252,25 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> with SingleTickerPr
     );
   }
 
-  InputDecoration fieldDecoration(String hint, {Widget? suffixIcon}) {
+  InputDecoration fieldDecoration(BuildContext context, String hint, {Widget? suffixIcon}) {
+    final c = AppColors.of(context);
+    final isDark = AppColors.isDarkContext(context);
     return InputDecoration(
       hintText: hint,
       filled: true,
-      fillColor: Colors.white,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
+      fillColor: c.surface,
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: isDark ? BorderSide(color: c.border) : BorderSide.none,
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: isDark ? BorderSide(color: c.border) : BorderSide.none,
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(10),
+        borderSide: BorderSide(color: c.primary, width: 1.5),
+      ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
       suffixIcon: suffixIcon,
     );
@@ -148,8 +278,9 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> with SingleTickerPr
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: c.background,
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20),
@@ -161,7 +292,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> with SingleTickerPr
                 children: [
                   IconButton(
                     onPressed: () => Navigator.pop(context),
-                    icon: const Icon(Icons.arrow_back, color: AppColors.primaryDark),
+                    icon: Icon(Icons.arrow_back, color: c.textPrimary),
                   ),
                 ],
               ),
@@ -169,24 +300,29 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> with SingleTickerPr
               Center(
                 child: Container(
                   padding: const EdgeInsets.all(16),
-                  decoration: const BoxDecoration(color: AppColors.primary, shape: BoxShape.circle),
+                  decoration: BoxDecoration(color: c.primary, shape: BoxShape.circle),
                   child: const Icon(Icons.shield_outlined, color: Colors.white, size: 34),
                 ),
               ),
               const SizedBox(height: 14),
-              const Text('Authority Portal', textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: AppColors.primaryDark)),
+              Text('Authority Portal', textAlign: TextAlign.center, style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: c.textPrimary)),
               const SizedBox(height: 4),
-              const Text('For campus security & anti-harassment committee', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: AppColors.textMuted)),
+              Text('For campus security & anti-harassment committee', textAlign: TextAlign.center, style: TextStyle(fontSize: 13, color: c.textMuted)),
               const SizedBox(height: 24),
 
               // Tab bar
               Container(
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
+                decoration: BoxDecoration(
+                  color: c.surface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: c.border),
+                ),
                 child: TabBar(
                   controller: tabController,
-                  indicator: BoxDecoration(color: AppColors.primary, borderRadius: BorderRadius.circular(12)),
+                  indicator: BoxDecoration(color: c.primary, borderRadius: BorderRadius.circular(12)),
+                  indicatorSize: TabBarIndicatorSize.tab,
                   labelColor: Colors.white,
-                  unselectedLabelColor: AppColors.primaryDark,
+                  unselectedLabelColor: c.textPrimary,
                   dividerColor: Colors.transparent,
                   tabs: const [
                     Tab(text: 'Login'),
@@ -206,21 +342,22 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> with SingleTickerPr
                     SingleChildScrollView(
                       child: Column(
                         children: [
-                          TextField(controller: loginAuthorityIdController, decoration: fieldDecoration('Authority ID')),
+                          TextField(controller: loginAuthorityIdController, decoration: fieldDecoration(context, 'Authority ID')),
                           const SizedBox(height: 12),
                           TextField(
                             controller: loginEmailController,
                             keyboardType: TextInputType.emailAddress,
-                            decoration: fieldDecoration('Official Email'),
+                            decoration: fieldDecoration(context, 'Official Email'),
                           ),
                           const SizedBox(height: 12),
                           TextField(
                             controller: loginPasswordController,
                             obscureText: loginPasswordHidden,
                             decoration: fieldDecoration(
+                              context,
                               'Password',
                               suffixIcon: IconButton(
-                                icon: Icon(loginPasswordHidden ? Icons.visibility_off : Icons.visibility, color: AppColors.textMuted),
+                                icon: Icon(loginPasswordHidden ? Icons.visibility_off : Icons.visibility, color: c.textMuted),
                                 onPressed: () => setState(() => loginPasswordHidden = !loginPasswordHidden),
                               ),
                             ),
@@ -236,7 +373,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> with SingleTickerPr
                             child: ElevatedButton(
                               onPressed: isLoggingIn ? null : handleLogin,
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.primary,
+                                backgroundColor: c.primary,
                                 foregroundColor: Colors.white,
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                               ),
@@ -257,25 +394,26 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> with SingleTickerPr
                     SingleChildScrollView(
                       child: Column(
                         children: [
-                          TextField(controller: signupNameController, decoration: fieldDecoration('Full Name')),
+                          TextField(controller: signupNameController, decoration: fieldDecoration(context, 'Full Name')),
                           const SizedBox(height: 12),
-                          TextField(controller: signupAuthorityIdController, decoration: fieldDecoration('Authority ID')),
+                          TextField(controller: signupAuthorityIdController, decoration: fieldDecoration(context, 'Authority ID')),
                           const SizedBox(height: 12),
                           TextField(
                             controller: signupEmailController,
                             keyboardType: TextInputType.emailAddress,
-                            decoration: fieldDecoration('Official Email'),
+                            decoration: fieldDecoration(context, 'Official Email'),
                           ),
                           const SizedBox(height: 12),
-                          TextField(controller: signupDeptController, decoration: fieldDecoration('Department / Designation')),
+                          TextField(controller: signupDeptController, decoration: fieldDecoration(context, 'Department / Designation')),
                           const SizedBox(height: 12),
                           TextField(
                             controller: signupPasswordController,
                             obscureText: signupPasswordHidden,
                             decoration: fieldDecoration(
+                              context,
                               'Password',
                               suffixIcon: IconButton(
-                                icon: Icon(signupPasswordHidden ? Icons.visibility_off : Icons.visibility, color: AppColors.textMuted),
+                                icon: Icon(signupPasswordHidden ? Icons.visibility_off : Icons.visibility, color: c.textMuted),
                                 onPressed: () => setState(() => signupPasswordHidden = !signupPasswordHidden),
                               ),
                             ),
@@ -285,9 +423,10 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> with SingleTickerPr
                             controller: signupConfirmController,
                             obscureText: signupConfirmHidden,
                             decoration: fieldDecoration(
+                              context,
                               'Confirm Password',
                               suffixIcon: IconButton(
-                                icon: Icon(signupConfirmHidden ? Icons.visibility_off : Icons.visibility, color: AppColors.textMuted),
+                                icon: Icon(signupConfirmHidden ? Icons.visibility_off : Icons.visibility, color: c.textMuted),
                                 onPressed: () => setState(() => signupConfirmHidden = !signupConfirmHidden),
                               ),
                             ),
@@ -299,7 +438,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> with SingleTickerPr
                             child: ElevatedButton(
                               onPressed: isSigningUp ? null : handleSignup,
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: AppColors.primary,
+                                backgroundColor: c.primary,
                                 foregroundColor: Colors.white,
                                 shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                               ),

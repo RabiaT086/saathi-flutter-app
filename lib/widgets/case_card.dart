@@ -17,31 +17,32 @@ class CaseCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: AppColors.cardBackground,
+        color: c.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.cardBorder),
+        border: Border.all(color: c.border),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(caseId, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.primaryDark)),
+          Text(caseId, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: c.textPrimary)),
           const SizedBox(height: 12),
-          Text(type, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600)),
+          Text(type, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: c.textPrimary)),
           const SizedBox(height: 8),
-          Text(date, style: const TextStyle(color: AppColors.textMuted)),
+          Text(date, style: TextStyle(color: c.textMuted)),
           const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
-              color: AppColors.chipBackground,
+              color: c.softTealSurface,
               borderRadius: BorderRadius.circular(20),
             ),
             child: Text(
               status,
-              style: const TextStyle(color: AppColors.primary, fontWeight: FontWeight.bold, fontSize: 12),
+              style: TextStyle(color: c.primary, fontWeight: FontWeight.bold, fontSize: 12),
             ),
           ),
           const SizedBox(height: 15),

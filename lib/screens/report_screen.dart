@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:file_picker/file_picker.dart';
 import '../theme/app_colors.dart';
 import '../app_state.dart';
+import '../data_store.dart';
 import '../services/supabase_service.dart';
 import '../services/auth_service.dart';
 import '../services/firestore_service.dart';
@@ -138,6 +139,14 @@ class _ReportScreenState extends State<ReportScreen> {
     return Icons.insert_drive_file;
   }
 
+  String _getEvidenceType(String? ext) {
+    final e = (ext ?? '').toLowerCase();
+    if (['jpg', 'jpeg', 'png', 'gif', 'webp'].contains(e)) return 'Image';
+    if (['mp4', 'mov', 'avi', 'mkv'].contains(e)) return 'Video';
+    if (['mp3', 'wav', 'm4a', 'aac'].contains(e)) return 'Audio';
+    return 'Document';
+  }
+
   Future<void> _submitReport() async {
     if (selectedType == null) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -162,6 +171,14 @@ class _ReportScreenState extends State<ReportScreen> {
       return;
     }
 
+    final currentUser = AuthService().currentUser;
+    if (currentUser == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please log in to submit a complaint.')),
+      );
+      return;
+    }
+
     setState(() => _isSubmitting = true);
 
     try {
@@ -169,15 +186,14 @@ class _ReportScreenState extends State<ReportScreen> {
           ? '${selectedDate!.year}-${selectedDate!.month.toString().padLeft(2, '0')}-${selectedDate!.day.toString().padLeft(2, '0')} ${selectedTime?.format(context) ?? ''}'
           : DateTime.now().toString().substring(0, 16);
 
-      final newId = await SupabaseService.submitComplaint(
-        type: selectedType!,
-        date: dateText,
-        location: location,
-        description: description,
-        additionalInfo: additionalInfoController.text.trim(),
-        student: AuthService().currentUser?.displayName ?? AuthService().currentUser?.email,
-        files: _attachedFiles,
-      );
+      final profileName = (DataStore.userProfile.value?['fullName'] ?? '').toString().trim();
+      final studentName = profileName.isNotEmpty
+          ? profileName
+          : (currentUser.displayName != null && currentUser.displayName!.trim().isNotEmpty)
+              ? currentUser.displayName!.trim()
+              : (currentUser.email ?? 'Student');
+
+      final newId = DataStore.generateCaseId();
 
       // 1. Upload evidence files to Firebase Cloud Storage
       List<String> storedAttachments = _attachedFiles.map((f) => f.name).toList();
@@ -191,7 +207,7 @@ class _ReportScreenState extends State<ReportScreen> {
         }
       }
 
-      // 2. Save to Cloud Firestore with storage URLs
+      // 2. Save complaint to Cloud Firestore with current user's uid
       await FirestoreService().submitComplaint(
         caseId: newId,
         type: selectedType!,
@@ -199,10 +215,39 @@ class _ReportScreenState extends State<ReportScreen> {
         location: location,
         description: description,
         additionalInfo: additionalInfoController.text.trim(),
-        student: AuthService().currentUser?.displayName ?? AuthService().currentUser?.email,
-        studentUid: AuthService().currentUser?.uid,
+        student: studentName,
+        studentUid: currentUser.uid,
         attachmentNames: storedAttachments,
       );
+
+      // 3. Save attached evidence records under users/{uid}/evidence
+      final now = DateTime.now();
+      final shortDate = '${now.month}/${now.day}/${now.year}';
+      for (int i = 0; i < _attachedFiles.length; i++) {
+        final file = _attachedFiles[i];
+        final url = i < storedAttachments.length ? storedAttachments[i] : file.name;
+        await FirestoreService().saveEvidenceFile(
+          uid: currentUser.uid,
+          caseId: newId,
+          name: file.name,
+          size: _formatFileSize(file.size),
+          type: _getEvidenceType(file.extension),
+          date: shortDate,
+          url: url,
+        );
+      }
+
+      // Optional background sync to Supabase
+      SupabaseService.submitComplaint(
+        caseId: newId,
+        type: selectedType!,
+        date: dateText,
+        location: location,
+        description: description,
+        additionalInfo: additionalInfoController.text.trim(),
+        student: studentName,
+        attachmentNames: storedAttachments,
+      ).ignore();
 
       if (!mounted) return;
 
@@ -229,7 +274,7 @@ class _ReportScreenState extends State<ReportScreen> {
                 Navigator.pop(context);
               },
               style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
+                backgroundColor: AppColors.of(ctx).primary,
                 foregroundColor: Colors.white,
               ),
               child: const Text('Done'),
@@ -250,12 +295,16 @@ class _ReportScreenState extends State<ReportScreen> {
     }
   }
 
-  Widget _label(String text) => Padding(
-        padding: const EdgeInsets.only(bottom: 8, top: 18),
-        child: Text(text, style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.primaryDark)),
-      );
+  Widget _label(BuildContext context, String text) {
+    final c = AppColors.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8, top: 18),
+      child: Text(text, style: TextStyle(fontWeight: FontWeight.w600, color: c.textPrimary)),
+    );
+  }
 
-  Widget _uploadTile(IconData icon, String label, VoidCallback onTap) {
+  Widget _uploadTile(BuildContext context, IconData icon, String label, VoidCallback onTap) {
+    final c = AppColors.of(context);
     return Expanded(
       child: InkWell(
         onTap: onTap,
@@ -264,15 +313,15 @@ class _ReportScreenState extends State<ReportScreen> {
           margin: const EdgeInsets.all(4),
           padding: const EdgeInsets.symmetric(vertical: 18),
           decoration: BoxDecoration(
-            color: AppColors.chipBackground,
+            color: c.softTealSurface,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: AppColors.cardBorder.withOpacity(0.5)),
+            border: Border.all(color: c.border.withValues(alpha: 0.5)),
           ),
           child: Column(
             children: [
-              Icon(icon, color: AppColors.primary, size: 26),
+              Icon(icon, color: c.primary, size: 26),
               const SizedBox(height: 6),
-              Text(label, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: AppColors.primaryDark)),
+              Text(label, textAlign: TextAlign.center, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w500, color: c.textPrimary)),
             ],
           ),
         ),
@@ -285,8 +334,9 @@ class _ReportScreenState extends State<ReportScreen> {
     return AnimatedBuilder(
       animation: AppState.listenable,
       builder: (context, _) {
+        final c = AppColors.of(context);
         return Scaffold(
-          backgroundColor: AppColors.background,
+          backgroundColor: c.background,
           body: SafeArea(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(16),
@@ -299,8 +349,8 @@ class _ReportScreenState extends State<ReportScreen> {
                       width: double.infinity,
                       padding: const EdgeInsets.all(16),
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [AppColors.primaryDark, AppColors.primary],
+                        gradient: LinearGradient(
+                          colors: [c.headerGradientStart, c.headerGradientEnd],
                           begin: Alignment.topLeft,
                           end: Alignment.bottomRight,
                         ),
@@ -330,9 +380,10 @@ class _ReportScreenState extends State<ReportScreen> {
                       ),
                     ),
 
-                    _label(AppText.of(context, 'harassment_type')),
+                    _label(context, AppText.of(context, 'harassment_type')),
                     DropdownButtonFormField<String>(
-                      value: selectedType,
+                      initialValue: selectedType,
+                      dropdownColor: c.surface,
                       decoration: InputDecoration(
                         border: const OutlineInputBorder(),
                         hintText: AppText.of(context, 'select_harassment_type'),
@@ -347,12 +398,12 @@ class _ReportScreenState extends State<ReportScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              _label(AppText.of(context, 'date')),
+                              _label(context, AppText.of(context, 'date')),
                               InkWell(
                                 onTap: _pickDate,
                                 child: InputDecorator(
                                   decoration: const InputDecoration(border: OutlineInputBorder(), suffixIcon: Icon(Icons.calendar_today_outlined)),
-                                  child: Text(_dateLabel(context), style: TextStyle(color: selectedDate == null ? AppColors.textMuted : AppColors.primaryDark)),
+                                  child: Text(_dateLabel(context), style: TextStyle(color: selectedDate == null ? c.textMuted : c.textPrimary)),
                                 ),
                               ),
                             ],
@@ -363,12 +414,12 @@ class _ReportScreenState extends State<ReportScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              _label(AppText.of(context, 'time')),
+                              _label(context, AppText.of(context, 'time')),
                               InkWell(
                                 onTap: _pickTime,
                                 child: InputDecorator(
                                   decoration: const InputDecoration(border: OutlineInputBorder(), suffixIcon: Icon(Icons.access_time)),
-                                  child: Text(_timeLabel(context), style: TextStyle(color: selectedTime == null ? AppColors.textMuted : AppColors.primaryDark)),
+                                  child: Text(_timeLabel(context), style: TextStyle(color: selectedTime == null ? c.textMuted : c.textPrimary)),
                                 ),
                               ),
                             ],
@@ -377,7 +428,7 @@ class _ReportScreenState extends State<ReportScreen> {
                       ],
                     ),
 
-                    _label(AppText.of(context, 'location')),
+                    _label(context, AppText.of(context, 'location')),
                     TextField(
                       controller: locationController,
                       decoration: InputDecoration(
@@ -386,7 +437,7 @@ class _ReportScreenState extends State<ReportScreen> {
                       ),
                     ),
 
-                    _label(AppText.of(context, 'description_incident')),
+                    _label(context, AppText.of(context, 'description_incident')),
                     TextField(
                       controller: descriptionController,
                       maxLines: 4,
@@ -396,7 +447,7 @@ class _ReportScreenState extends State<ReportScreen> {
                       ),
                     ),
 
-                    _label(AppText.of(context, 'additional_info')),
+                    _label(context, AppText.of(context, 'additional_info')),
                     TextField(
                       controller: additionalInfoController,
                       maxLines: 3,
@@ -406,15 +457,17 @@ class _ReportScreenState extends State<ReportScreen> {
                       ),
                     ),
 
-                    _label(AppText.of(context, 'evidence_attachment')),
+                    _label(context, AppText.of(context, 'evidence_attachment')),
                     Row(
                       children: [
                         _uploadTile(
+                          context,
                           Icons.image_outlined,
                           AppText.of(context, 'upload_photo'),
                           () => _pickFiles(FileType.image),
                         ),
                         _uploadTile(
+                          context,
                           Icons.videocam_outlined,
                           AppText.of(context, 'upload_video'),
                           () => _pickFiles(FileType.video),
@@ -424,11 +477,13 @@ class _ReportScreenState extends State<ReportScreen> {
                     Row(
                       children: [
                         _uploadTile(
+                          context,
                           Icons.mic_none_outlined,
                           AppText.of(context, 'upload_audio'),
                           () => _pickFiles(FileType.audio),
                         ),
                         _uploadTile(
+                          context,
                           Icons.description_outlined,
                           AppText.of(context, 'upload_document'),
                           () => _pickFiles(FileType.custom, ['pdf', 'doc', 'docx', 'txt']),
@@ -440,7 +495,7 @@ class _ReportScreenState extends State<ReportScreen> {
                       const SizedBox(height: 14),
                       Text(
                         'Attached Files (${_attachedFiles.length})',
-                        style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: AppColors.primaryDark),
+                        style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: c.textPrimary),
                       ),
                       const SizedBox(height: 8),
                       ListView.separated(
@@ -454,25 +509,25 @@ class _ReportScreenState extends State<ReportScreen> {
                           return Container(
                             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                             decoration: BoxDecoration(
-                              color: AppColors.cardBackground,
+                              color: c.surface,
                               borderRadius: BorderRadius.circular(10),
-                              border: Border.all(color: AppColors.cardBorder),
+                              border: Border.all(color: c.border),
                             ),
                             child: Row(
                               children: [
-                                Icon(_getFileIcon(file.extension), color: AppColors.primary, size: 22),
+                                Icon(_getFileIcon(file.extension), color: c.primary, size: 22),
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Column(
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
-                                      Text(file.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                                      Text(_formatFileSize(size), style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                                      Text(file.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w600, fontSize: 13, color: c.textPrimary)),
+                                      Text(_formatFileSize(size), style: TextStyle(fontSize: 11, color: c.textMuted)),
                                     ],
                                   ),
                                 ),
                                 IconButton(
-                                  icon: const Icon(Icons.close, size: 20, color: AppColors.danger),
+                                  icon: Icon(Icons.close, size: 20, color: c.danger),
                                   onPressed: () => _removeFile(idx),
                                   tooltip: 'Remove',
                                 ),
@@ -490,7 +545,7 @@ class _ReportScreenState extends State<ReportScreen> {
                       child: ElevatedButton(
                         onPressed: _isSubmitting ? null : _submitReport,
                         style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
+                          backgroundColor: c.primary,
                           foregroundColor: Colors.white,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
                         ),

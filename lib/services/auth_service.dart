@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import '../data_store.dart';
 
 /// Centralized service for Firebase Authentication operations.
 /// Follows the existing service pattern in lib/services/ without duplicating UI logic.
@@ -100,9 +101,10 @@ class AuthService {
     }
   }
 
-  /// Sign out the current user
+  /// Sign out the current user and clear all in-memory user data
   Future<void> signOut() async {
     try {
+      await DataStore.clear();
       await _auth.signOut();
     } catch (e) {
       debugPrint('AuthService.signOut error: $e');
@@ -139,6 +141,15 @@ class AuthService {
         default:
           return error.message ?? 'Authentication error occurred (${error.code}).';
       }
+    }
+    if (error is FirebaseException) {
+      if (error.code == 'permission-denied') {
+        return 'Firestore permission denied. Please check your Cloud Firestore Security Rules in Firebase Console.';
+      }
+      if (error.code == 'unavailable') {
+        return 'Firestore service is temporarily unavailable. Please check your internet connection.';
+      }
+      return error.message ?? 'Firebase error (${error.code}).';
     }
     return error.toString();
   }

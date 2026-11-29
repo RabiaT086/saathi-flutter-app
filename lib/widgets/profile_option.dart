@@ -15,18 +15,22 @@ class ProfileOption extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return Container(
       margin: const EdgeInsets.only(bottom: 12),
       decoration: BoxDecoration(
-        color: AppColors.cardBackground,
+        color: c.surface,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.cardBorder),
+        border: Border.all(color: c.border),
       ),
-      child: ListTile(
-        onTap: onTap,
-        leading: const Icon(Icons.arrow_forward_ios_rounded, size: 16, color: AppColors.primary),
-        title: Text(title, style: const TextStyle(fontWeight: FontWeight.w600, color: AppColors.primaryDark)),
-        trailing: Icon(icon, color: AppColors.primary),
+      child: Material(
+        color: Colors.transparent,
+        child: ListTile(
+          onTap: onTap,
+          leading: Icon(Icons.arrow_forward_ios_rounded, size: 16, color: c.primary),
+          title: Text(title, style: TextStyle(fontWeight: FontWeight.w600, color: c.textPrimary)),
+          trailing: Icon(icon, color: c.primary),
+        ),
       ),
     );
   }

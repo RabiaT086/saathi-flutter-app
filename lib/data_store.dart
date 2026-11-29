@@ -1,86 +1,220 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
 
-/// In-memory data store for Saathi.
-/// Powers both student reporting and the Anti-Harassment Authority Dashboard.
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
+
+import 'services/auth_service.dart';
+import 'services/firestore_service.dart';
+
+/// Live data store for Saathi.
+/// Data comes from Firestore for the CURRENT signed-in user only:
+/// - students see only their own profile, complaints, evidence and notifications
+/// - admins (users/{uid}.role == 'admin') see all complaints and SOS alerts
+/// Everything is cleared on logout and reloaded fresh on every login.
 class DataStore {
-  static final ValueNotifier<List<Map<String, String>>> cases = ValueNotifier([
-    {
-      'id': '#HA-2026-001',
-      'student': 'Ayesha Khan (BCS-F22-041)',
-      'type': 'Cyber Harassment',
-      'date': '2026-08-02 21:40',
-      'description': 'An unknown account has been repeatedly sending unwanted messages and comments after I asked them to stop.',
-      'priority': 'HIGH',
-      'status': 'Investigation',
-      'location': 'Online · Instagram DMs',
-    },
-    {
-      'id': '#HA-2026-002',
-      'student': 'Fatima Noor (BBA-F23-112)',
-      'type': 'Verbal Harassment',
-      'date': '2026-08-10 14:15',
-      'description': 'Repeated offensive remarks and stalking near the academic block stairs during lunch break.',
-      'priority': 'MEDIUM',
-      'status': 'Under Review',
-      'location': 'Main Campus · Cafeteria Block',
-    },
-    {
-      'id': '#HA-2026-003',
-      'student': 'Zainab Bibi (BSCS-F21-089)',
-      'type': 'Bullying',
-      'date': '2026-08-14 11:30',
-      'description': 'Persistent intimidation, verbal mockery, and harassment regarding project submissions.',
-      'priority': 'LOW',
-      'status': 'Submitted',
-      'location': 'CS Department · Lab 3',
-    },
-    {
-      'id': '#HA-2026-004',
-      'student': 'Maryam Tariq (BS-ENG-F22-015)',
-      'type': 'Physical Harassment',
-      'date': '2026-07-28 16:50',
-      'description': 'Inappropriate physical blocking and harassment in the administration building corridor.',
-      'priority': 'HIGH',
-      'status': 'Resolved',
-      'location': 'Admin Block Corridor',
-    },
-  ]);
+  static final ValueNotifier<Map<String, dynamic>?> userProfile = ValueNotifier(null);
+  static final ValueNotifier<List<Map<String, String>>> cases = ValueNotifier([]);
+  static final ValueNotifier<List<Map<String, String>>> emergencyAlerts = ValueNotifier([]);
+  static final ValueNotifier<List<Map<String, String>>> evidenceFiles = ValueNotifier([]);
+  static final ValueNotifier<List<Map<String, String>>> notifications = ValueNotifier([]);
 
-  static final ValueNotifier<List<Map<String, String>>> emergencyAlerts = ValueNotifier([
-    {
-      'id': 'SOS-901',
-      'student': 'Sadia Rafiq (BSCS-F23)',
-      'location': 'Near Library / Girls Common Room',
-      'time': '12 mins ago',
-      'status': 'Active',
-      'phone': '0300-1234567',
-    },
-  ]);
+  static StreamSubscription<User?>? _authSub;
+  static StreamSubscription<Map<String, dynamic>?>? _profileSub;
+  static StreamSubscription<List<Map<String, dynamic>>>? _casesSub;
+  static StreamSubscription<List<Map<String, dynamic>>>? _alertsSub;
+  static StreamSubscription<List<Map<String, dynamic>>>? _evidenceSub;
+  static StreamSubscription<List<Map<String, dynamic>>>? _notificationsSub;
+  static bool _isAdminActive = false;
+  static String? _activeUid;
 
-  static int _counter = 4;
+  /// Call once at app start (after Firebase.initializeApp).
+  static void init() {
+    _authSub?.cancel();
+    _authSub = AuthService().authStateChanges.listen(_onAuthChanged);
+  }
 
-  static String addCase({
-    required String type,
-    required String date,
-    required String location,
-    required String description,
-    String? student,
-    String priority = 'MEDIUM',
-  }) {
-    _counter++;
-    final id = '#HA-2026-${_counter.toString().padLeft(3, '0')}';
-    final newCase = {
-      'id': id,
-      'student': student ?? 'Confidential Student (FUUAST)',
-      'type': type,
-      'date': date,
-      'description': description,
-      'priority': priority,
-      'status': 'Submitted',
-      'location': location,
+  /// Synchronously clears all in-memory user state and cancels active streams.
+  /// Call on logout so previous account data can never leak into the next session.
+  static Future<void> clear() async {
+    await _profileSub?.cancel();
+    await _casesSub?.cancel();
+    await _alertsSub?.cancel();
+    await _evidenceSub?.cancel();
+    await _notificationsSub?.cancel();
+    _profileSub = null;
+    _casesSub = null;
+    _alertsSub = null;
+    _evidenceSub = null;
+    _notificationsSub = null;
+    _isAdminActive = false;
+    _activeUid = null;
+
+    userProfile.value = null;
+    cases.value = [];
+    emergencyAlerts.value = [];
+    evidenceFiles.value = [];
+    notifications.value = [];
+  }
+
+  /// Reload streams for the currently authenticated user (e.g., after admin role assignment).
+  static Future<void> reloadForCurrentUser() async {
+    await _onAuthChanged(FirebaseAuth.instance.currentUser);
+  }
+
+  static Future<void> _attachRoleStreams(String uid, bool isAdmin) async {
+    if (FirebaseAuth.instance.currentUser?.uid != uid) return;
+    _isAdminActive = isAdmin;
+
+    await _casesSub?.cancel();
+    await _alertsSub?.cancel();
+    _casesSub = null;
+    _alertsSub = null;
+
+    final fs = FirestoreService();
+
+    _casesSub = fs
+        .streamComplaints(studentUid: isAdmin ? null : uid)
+        .listen(
+      (docs) => cases.value = docs.map(_complaintToMap).toList(),
+      onError: (e) => debugPrint('DataStore: complaints stream error (isAdmin=$isAdmin): $e'),
+    );
+
+    if (isAdmin) {
+      _alertsSub = fs.streamEmergencyAlerts().listen(
+        (docs) => emergencyAlerts.value = docs.map(_alertToMap).toList(),
+        onError: (e) => debugPrint('DataStore: alerts stream error: $e'),
+      );
+    } else {
+      emergencyAlerts.value = [];
+    }
+  }
+
+  static Future<void> _onAuthChanged(User? user) async {
+    await clear();
+
+    if (user == null) return;
+
+    _activeUid = user.uid;
+    final fs = FirestoreService();
+
+    _profileSub = fs.streamUserProfile(user.uid).listen(
+      (data) {
+        if (_activeUid != user.uid) return;
+        userProfile.value = data;
+        final nowAdmin = data?['role'] == 'admin';
+        if (nowAdmin != _isAdminActive) {
+          _attachRoleStreams(user.uid, nowAdmin);
+        }
+      },
+      onError: (e) => debugPrint('DataStore: profile stream error: $e'),
+    );
+
+    var isAdmin = false;
+    try {
+      final profile = await fs.getUserProfile(user.uid);
+      if (profile != null) {
+        userProfile.value = profile;
+      }
+      isAdmin = profile?['role'] == 'admin';
+    } catch (e) {
+      debugPrint('DataStore: role check failed: $e');
+    }
+
+    // User may have changed while we were waiting.
+    if (FirebaseAuth.instance.currentUser?.uid != user.uid) return;
+
+    await _attachRoleStreams(user.uid, isAdmin);
+
+    _evidenceSub = fs.streamEvidenceFiles(user.uid).listen(
+      (docs) => evidenceFiles.value = docs.map(_evidenceToMap).toList(),
+      onError: (e) => debugPrint('DataStore: evidence stream error: $e'),
+    );
+
+    _notificationsSub = fs.streamNotifications(user.uid).listen(
+      (docs) => notifications.value = docs.map(_notificationToMap).toList(),
+      onError: (e) => debugPrint('DataStore: notifications stream error: $e'),
+    );
+  }
+
+  static Map<String, String> _complaintToMap(Map<String, dynamic> d) {
+    String s(String key) => (d[key] ?? '').toString();
+    final attachments = d['attachments'];
+    final attachmentsCount = attachments is List ? attachments.length : 0;
+    final map = <String, String>{
+      'id': s('caseId'),
+      'student': s('student'),
+      'type': s('type'),
+      'date': s('incidentDate'),
+      'description': s('description'),
+      'priority': s('priority'),
+      'status': s('status'),
+      'location': s('location'),
+      'attachmentsCount': '$attachmentsCount',
     };
-    cases.value = [newCase, ...cases.value];
-    return id;
+    final remark = s('remark');
+    if (remark.isNotEmpty) map['remark'] = remark;
+    final updatedAt = d['updatedAt'];
+    if (updatedAt is Timestamp) {
+      final dt = updatedAt.toDate();
+      map['updatedAt'] =
+          '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')} '
+          '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+    }
+    return map;
+  }
+
+  static Map<String, String> _evidenceToMap(Map<String, dynamic> d) {
+    String s(String key) => (d[key] ?? '').toString();
+    return {
+      'id': s('id'),
+      'name': s('name'),
+      'size': s('size'),
+      'date': s('date'),
+      'caseId': s('caseId'),
+      'type': s('type'),
+      'url': s('url'),
+    };
+  }
+
+  static Map<String, String> _notificationToMap(Map<String, dynamic> d) {
+    String s(String key) => (d[key] ?? '').toString();
+    return {
+      'id': s('id'),
+      'title': s('title'),
+      'message': s('message'),
+      'caseId': s('caseId'),
+      'time': _timeAgo(d['createdAt']),
+    };
+  }
+
+  static Map<String, String> _alertToMap(Map<String, dynamic> d) {
+    String s(String key) => (d[key] ?? '').toString();
+    return {
+      'id': s('alertId'),
+      'student': s('student'),
+      'location': s('location'),
+      'time': _timeAgo(d['timestamp']),
+      'status': s('status'),
+      'phone': s('phone'),
+    };
+  }
+
+  static String _timeAgo(dynamic ts) {
+    if (ts is! Timestamp) return 'just now';
+    final diff = DateTime.now().difference(ts.toDate());
+    if (diff.inMinutes < 1) return 'just now';
+    if (diff.inMinutes < 60) return '${diff.inMinutes} mins ago';
+    if (diff.inHours < 24) return '${diff.inHours} hrs ago';
+    return '${diff.inDays} days ago';
+  }
+
+  /// Generates a unique case id for a new complaint.
+  static String generateCaseId() {
+    final suffix = ((DateTime.now().millisecondsSinceEpoch ~/ 1000) % 100000)
+        .toString()
+        .padLeft(5, '0');
+    return '#HA-2026-$suffix';
   }
 
   static void updateCaseStatus(String id, String newStatus, {String? remark}) {
@@ -95,6 +229,7 @@ class DataStore {
       list[idx] = updated;
       cases.value = list;
     }
+    FirestoreService().updateCaseStatus(id, newStatus, remark: remark);
   }
 
   static void resolveAlert(String id) {
@@ -106,5 +241,6 @@ class DataStore {
       list[idx] = updated;
       emergencyAlerts.value = list;
     }
+    FirestoreService().resolveEmergencyAlert(id);
   }
 }

@@ -17,12 +17,13 @@ class NotificationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: AppColors.cardBackground,
+        color: c.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.cardBorder),
+        border: Border.all(color: c.border),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -30,21 +31,21 @@ class NotificationCard extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(12),
             decoration: BoxDecoration(
-              color: AppColors.chipBackground,
+              color: c.softTealSurface,
               borderRadius: BorderRadius.circular(14),
             ),
-            child: Icon(icon, color: AppColors.primary, size: 26),
+            child: Icon(icon, color: c.primary, size: 26),
           ),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.primaryDark)),
+                Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: c.textPrimary)),
                 const SizedBox(height: 6),
-                Text(message, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+                Text(message, style: TextStyle(fontSize: 13, color: c.textSecondary)),
                 const SizedBox(height: 8),
-                Text(time, style: const TextStyle(fontSize: 11, color: AppColors.textMuted)),
+                Text(time, style: TextStyle(fontSize: 11, color: c.textMuted)),
               ],
             ),
           ),

@@ -15,25 +15,26 @@ class EmergencyInfoCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final c = AppColors.of(context);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        color: AppColors.cardBackground,
+        color: c.surface,
         borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.cardBorder),
+        border: Border.all(color: c.border),
       ),
       child: Row(
         children: [
-          Icon(icon, color: AppColors.primary, size: 30),
+          Icon(icon, color: c.primary, size: 30),
           const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: AppColors.primaryDark)),
+                Text(title, style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: c.textPrimary)),
                 const SizedBox(height: 4),
-                Text(message, style: const TextStyle(fontSize: 13, color: AppColors.textSecondary)),
+                Text(message, style: TextStyle(fontSize: 13, color: c.textSecondary)),
               ],
             ),
           ),
